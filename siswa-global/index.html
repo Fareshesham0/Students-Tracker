@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Siswa Global</title>
+  <link rel="icon" href="/hibiscus.svg" type="image/svg+xml">
+</head>
+<body>
+  <div id="app">
+    <div id="bg"></div>
+    <div id="map-area">
+      <div id="stage"></div>
+      <div id="labels"></div>
+    </div>
+
+    <nav id="rail" aria-label="Main">
+      <div class="logo" title="Siswa Global" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <defs><radialGradient id="petal" cx="50%" cy="85%" r="85%"><stop offset="0" stop-color="#7a0f2a"/><stop offset=".35" stop-color="#d81f45"/><stop offset="1" stop-color="#ff5a6e"/></radialGradient></defs>
+          <g transform="translate(16 16.5)">
+            <g fill="url(#petal)" stroke="#ff8a9a" stroke-width=".5" stroke-opacity=".5">
+              <path id="p" d="M0 0C-5.6-2.6-7.4-10.6-2.4-13.6C-.9-14.4.9-14.4 2.4-13.6C7.4-10.6 5.6-2.6 0 0Z"/>
+              <use href="#p" transform="rotate(72)"/><use href="#p" transform="rotate(144)"/><use href="#p" transform="rotate(216)"/><use href="#p" transform="rotate(288)"/>
+            </g>
+            <circle r="2.4" fill="#5c0a1f"/>
+            <path d="M0 0C1.4-2.6 3.6-5.2 6-7.4" fill="none" stroke="#ffd23f" stroke-width="1.1" stroke-linecap="round"/>
+            <g fill="#ffd23f"><circle cx="6.4" cy="-7.8" r="1.2"/><circle cx="4.6" cy="-7.4" r=".8"/><circle cx="6.9" cy="-6" r=".8"/><circle cx="5.2" cy="-9" r=".7"/></g>
+          </g>
+        </svg>
+      </div>
+      <button class="rail-btn active" data-action="home" title="Overview" aria-label="Overview"><i data-lucide="globe"></i></button>
+      <button class="rail-btn" data-action="add-student" title="Add a student" aria-label="Add a student"><i data-lucide="user-plus"></i></button>
+      <button class="rail-btn" data-action="import-file" title="Import a student list (CSV, Excel, Word)" aria-label="Import a student list"><i data-lucide="file-up"></i></button>
+      <button class="rail-btn" data-action="open-drawer" data-v="all" title="All students" aria-label="All students"><i data-lucide="users"></i></button>
+      <button class="rail-btn" data-action="toggle-stats" title="Show or hide statistics" aria-label="Show or hide statistics"><i data-lucide="chart-column"></i></button>
+      <div class="rail-spacer"></div>
+      <button class="rail-btn" data-action="settings" title="Settings" aria-label="Settings"><i data-lucide="settings"></i></button>
+    </nav>
+
+    <header id="top">
+      <div class="title">
+        <h1>Siswa Global</h1>
+        <div class="live"><span class="mono" id="liveMeta"></span></div>
+      </div>
+      <div class="top-right">
+        <button id="undoBtn" class="theme-btn" data-action="undo" title="Undo (Ctrl+Z)" aria-label="Undo (Ctrl+Z)" hidden><i data-lucide="undo-2"></i></button>
+        <button id="themeBtn" class="theme-btn" data-action="theme-toggle" title="Switch to light mode" aria-label="Switch to light mode"></button>
+        <label class="search" aria-label="Find a student">
+          <i data-lucide="search"></i>
+          <input id="search" placeholder="Find a student…" autocomplete="off" aria-label="Find a student by name, ID or country" />
+          <kbd>Ctrl K</kbd>
+          <div class="results" id="results"></div>
+        </label>
+      </div>
+    </header>
+
+    <section id="left"></section>
+    <aside id="right"></aside>
+
+    <div id="mapctl">
+      <div class="zoom">
+        <span>Zoom</span>
+        <button data-action="zoom-in" title="Zoom in"><i data-lucide="plus"></i></button>
+        <button data-action="zoom-out" title="Zoom out"><i data-lucide="minus"></i></button>
+        <button data-action="reset" class="solid" title="Back to the whole map" aria-label="Back to the whole map"><i data-lucide="house"></i></button>
+      </div>
+    </div>
+
+    <section id="peek" aria-label="Most urgent students today"></section>
+    <button id="drawerBtn" data-action="drawer"><i data-lucide="chevron-up"></i><span>Due today &amp; documents</span><span class="count" id="drawerCount"></span></button>
+    <section id="drawer"></section>
+
+    <div id="settingsPop" class="pop"></div>
+    <div id="modal"></div>
+    <div id="toasts" role="status" aria-live="polite"></div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+# the repository ignores *.json and *.csv to keep student data out; these are code and fake test data
+!package.json
+!package-lock.json
+!test/fixtures/*.csv
