@@ -1,0 +1,11 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.log
+/*.png
+renewal_data.json
+.env*
+!package.json
+!package-lock.json
+!test/fixtures/*.csv
