@@ -16,6 +16,9 @@ public final class Dashboard extends JPanel {
     private final Map<String, Color> accents = new HashMap<>();
     private JLabel subtitle, countryTotal, monthTotal, upcomingCount;
     private JPanel banner;
+    private JPanel headerPanel, headerTitles, headerActions, cardsRow;
+    private boolean headerStacked = false;
+    private int cardCols = 5;
     private JLabel bannerLabel;
     private JButton bannerButton;
     private final CountryChart countryChart = new CountryChart();
@@ -38,28 +41,57 @@ public final class Dashboard extends JPanel {
         north.add(Ui.gap(12));
         north.add(buildBanner());
         north.add(Ui.gap(12));
-        north.add(buildCards());
+        cardsRow = buildCards();
+        north.add(cardsRow);
         add(north, BorderLayout.NORTH);
         add(buildBody(), BorderLayout.CENTER);
+        addComponentListener(new ComponentAdapter() {
+            @Override public void componentResized(ComponentEvent e) { adaptLayout(getWidth()); }
+        });
+    }
+
+    private void adaptLayout(int w) {
+        if (w <= 0 || headerPanel == null || headerActions == null) return;
+        boolean stack = w < Theme.px(1120);
+        if (stack != headerStacked) {
+            headerStacked = stack;
+            headerPanel.removeAll();
+            if (stack) {
+                headerActions.setLayout(new Ui.WrapLayout(FlowLayout.LEFT, 6, 4));
+                headerPanel.add(headerTitles, BorderLayout.NORTH);
+                headerPanel.add(headerActions, BorderLayout.CENTER);
+            } else {
+                headerActions.setLayout(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+                headerPanel.add(headerTitles, BorderLayout.WEST);
+                headerPanel.add(headerActions, BorderLayout.EAST);
+            }
+        }
+        int cols = w < Theme.px(780) ? 3 : 5;
+        if (cardsRow != null && cols != cardCols) {
+            cardCols = cols;
+            cardsRow.setLayout(new GridLayout(0, cols, 10, 10));
+        }
+        revalidate();
+        repaint();
     }
 
     private JComponent buildHeader() {
-        JPanel header = Ui.panel(new BorderLayout());
-        JPanel titles = Ui.vbox();
+        headerPanel = Ui.panel(new BorderLayout(0, 8));
+        headerTitles = Ui.vbox();
         subtitle = Ui.label(" ", Font.PLAIN, 14f, MUTED);
-        Ui.addAll(titles, Ui.title("Dashboard", 26f), subtitle);
-        header.add(titles, BorderLayout.WEST);
-        JPanel actions = Ui.panel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        for (JButton b : app.sizeButtons()) actions.add(b);
-        actions.add(Ui.button("? How to use", () -> Dialogs.help(app)));
-        actions.add(Ui.button("University", () -> Dialogs.universitySettings(app)));
-        actions.add(Ui.button(app.themeButtonText(), app::toggleTheme));
-        actions.add(Ui.button("Export PDF", app::exportDashboardPdf));
-        actions.add(Ui.button("+ Add student", Ui.Kind.PRIMARY, () -> app.editStudent(null)));
-        actions.add(Ui.button("Open student list", () -> app.showList("All students", null, null)));
-        header.add(actions, BorderLayout.EAST);
-        header.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return header;
+        Ui.addAll(headerTitles, Ui.title("Dashboard", 26f), subtitle);
+        headerPanel.add(headerTitles, BorderLayout.WEST);
+        headerActions = Ui.panel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        for (JButton b : app.sizeButtons()) headerActions.add(b);
+        headerActions.add(Ui.button("? How to use", () -> Dialogs.help(app)));
+        headerActions.add(Ui.button("University", () -> Dialogs.universitySettings(app)));
+        headerActions.add(Ui.button(app.themeButtonText(), app::toggleTheme));
+        headerActions.add(Ui.button("Export PDF", app::exportDashboardPdf));
+        headerActions.add(Ui.button("+ Add student", Ui.Kind.PRIMARY, () -> app.editStudent(null)));
+        headerActions.add(Ui.button("Open student list", () -> app.showList("All students", null, null)));
+        headerPanel.add(headerActions, BorderLayout.EAST);
+        headerPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return headerPanel;
     }
 
     private JComponent buildBanner() {
@@ -77,7 +109,7 @@ public final class Dashboard extends JPanel {
         return banner;
     }
 
-    private JComponent buildCards() {
+    private JPanel buildCards() {
         JPanel row = Ui.panel(new GridLayout(1, 5, 12, 0));
         Object[][] specs = {
             {"students", "Students", PRIMARY, "All students"}, {"countries", "Countries", GREEN, null}, {"reminders", "Emails due", AMBER, "due"},
