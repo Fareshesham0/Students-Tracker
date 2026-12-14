@@ -184,7 +184,19 @@ public final class Util {
         return out;
     }
 
+    /** Prevents spreadsheet apps from running text cells starting with =, +, -, or @ as formulas. */
+    public static String safeCell(String s) {
+        if (s == null || s.isEmpty()) return "";
+        char c = s.charAt(0);
+        if (c == '=' || c == '+' || c == '-' || c == '@') {
+            if (c == '-' && s.matches("-\\d+(\\.\\d+)?")) return s;
+            return "'" + s;
+        }
+        return s;
+    }
+
     public static String csvEscape(String s) {
+        s = safeCell(s);
         if (s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r")) return "\"" + s.replace("\"", "\"\"") + "\"";
         return s;
     }

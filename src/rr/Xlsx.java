@@ -28,22 +28,10 @@ public final class Xlsx {
         return f.newDocumentBuilder().parse(new ByteArrayInputStream(data));
     }
 
-    private static final int MAX_ENTRY_BYTES = 50 * 1024 * 1024; // 50 MB safety cap
-
     private static byte[] entry(ZipFile z, String name) throws IOException {
         ZipEntry e = z.getEntry(name);
         if (e == null) return null;
-        if (e.getSize() > MAX_ENTRY_BYTES) throw new IOException("The file is too large to import safely (over 50 MB).");
-        try (InputStream in = z.getInputStream(e); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            byte[] buf = new byte[8192];
-            int n, total = 0;
-            while ((n = in.read(buf)) != -1) {
-                total += n;
-                if (total > MAX_ENTRY_BYTES) throw new IOException("The file is too large to import safely (over 50 MB).");
-                out.write(buf, 0, n);
-            }
-            return out.toByteArray();
-        }
+        try (InputStream in = z.getInputStream(e)) { return in.readAllBytes(); }
     }
 
     private static byte[] requireEntry(ZipFile z, String name, String label) throws IOException {
@@ -197,7 +185,7 @@ public final class Xlsx {
                 }
                 if (v instanceof Number) sb.append("<c r=\"").append(ref).append("\"><v>").append(s).append("</v></c>");
                 else if (s.isEmpty()) sb.append("<c r=\"").append(ref).append("\"/>");
-                else sb.append("<c r=\"").append(ref).append("\" t=\"inlineStr\"><is><t xml:space=\"preserve\">").append(esc(s)).append("</t></is></c>");
+                else sb.append("<c r=\"").append(ref).append("\" t=\"inlineStr\"><is><t xml:space=\"preserve\">").append(esc(Util.safeCell(s))).append("</t></is></c>");
             }
             sb.append("</row>");
             rn++;
