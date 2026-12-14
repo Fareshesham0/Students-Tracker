@@ -189,6 +189,12 @@ public final class AppTest {
                 threwIo = true;
             }
             check(threwIo, "invalid xlsx throws IOException");
+
+            eq(Util.safeCell("=CMD()"), "'=CMD()", "safeCell prefixes formula");
+            eq(Util.safeCell("+60123"), "'+60123", "safeCell prefixes leading plus");
+            eq(Util.safeCell("-12.5"), "-12.5", "safeCell keeps negative number");
+            eq(Util.safeCell("@SUM(A1)"), "'@SUM(A1)", "safeCell prefixes at-sign");
+            eq(Util.csvEscape("=1+1"), "'=1+1", "csvEscape uses safeCell");
         } finally {
             deleteTree(tmpDir);
         }
