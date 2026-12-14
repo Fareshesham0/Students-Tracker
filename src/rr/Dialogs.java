@@ -139,8 +139,44 @@ public final class Dialogs extends DataDialogs {
         c.add(grid);
         c.add(Ui.gap(8));
         JPanel docs = Ui.panel(new GridLayout(0, 2, 12, 4));
-        Object[][] dr = {{"Passport", r.checklistPassportReceived}, {"Visa copy", r.photoReceived}, {"Attendance slip", r.formsReceived}, {"Last result", r.lastResultReceived}, {"Other required documents", r.otherDocumentsReceived}};
-        for (Object[] x : dr) { boolean got = (Boolean) x[1]; docs.add(Ui.copyable((got ? "●  " : "○  ") + x[0] + ": " + (got ? "Received" : "Missing"), Font.PLAIN, 13f, got ? c("#397d4c") : c("#a8323e"))); }
+        String[] docLabels = {"Passport", "Visa copy", "Attendance slip", "Last result", "Other required documents"};
+        for (int i = 0; i < docLabels.length; i++) {
+            final int idx = i;
+            final String docName = docLabels[i];
+            boolean initGot = switch (idx) {
+                case 0 -> r.checklistPassportReceived;
+                case 1 -> r.photoReceived;
+                case 2 -> r.formsReceived;
+                case 3 -> r.lastResultReceived;
+                default -> r.otherDocumentsReceived;
+            };
+            JCheckBox cb = Ui.check("", initGot);
+            Runnable syncUi = () -> {
+                boolean got = cb.isSelected();
+                cb.setText((got ? "●  " : "○  ") + docName + ": " + (got ? "Received" : "Missing"));
+                cb.setForeground(got ? c("#397d4c") : c("#a8323e"));
+            };
+            syncUi.run();
+            cb.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            cb.setToolTipText("Click to toggle " + docName + " (Received / Missing)");
+            cb.addActionListener(e -> {
+                Student before = r.copy();
+                boolean got = cb.isSelected();
+                switch (idx) {
+                    case 0 -> r.checklistPassportReceived = got;
+                    case 1 -> r.photoReceived = got;
+                    case 2 -> r.formsReceived = got;
+                    case 3 -> r.lastResultReceived = got;
+                    default -> r.otherDocumentsReceived = got;
+                }
+                syncUi.run();
+                st.record(r, docName, got ? "Missing" : "Received", got ? "Received" : "Missing");
+                app.setUndo(before);
+                if (app.saveStore()) app.showSaved("Saved");
+                app.refresh();
+            });
+            docs.add(cb);
+        }
         docs.setBorder(BorderFactory.createTitledBorder(BorderFactory.createLineBorder(BORDER), " Required documents "));
         docs.setAlignmentX(Component.LEFT_ALIGNMENT);
         c.add(docs);
