@@ -52,6 +52,7 @@ public final class Dashboard extends JPanel {
         JPanel actions = Ui.panel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         for (JButton b : app.sizeButtons()) actions.add(b);
         actions.add(Ui.button("? How to use", () -> Dialogs.help(app)));
+        actions.add(Ui.button("University", () -> Dialogs.universitySettings(app)));
         actions.add(Ui.button(app.themeButtonText(), app::toggleTheme));
         actions.add(Ui.button("Export PDF", app::exportDashboardPdf));
         actions.add(Ui.button("+ Add student", Ui.Kind.PRIMARY, () -> app.editStudent(null)));
@@ -196,7 +197,8 @@ public final class Dashboard extends JPanel {
         set("reminders", emailDue, emailDue > 0 ? "emails to send" : "none to send", true);
         set("missing", missing, missing > 0 ? "to chase" : "none missing", true);
         set("passports", passportsSoon, passportsSoon > 0 ? "in 6 months" : "none soon", true);
-        subtitle.setText(Util.fmtLong(today) + "  ·  a quick look at your students and renewals");
+        String uni = app.store.uniName();
+        subtitle.setText(Util.fmtLong(today) + "  ·  " + (uni.isEmpty() ? "a quick look at your students and renewals" : uni));
 
         List<String> parts = new ArrayList<>();
         if (emailDue > 0) parts.add(Util.plural(emailDue, "visa email") + " to send");

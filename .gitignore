@@ -1,6 +1,11 @@
 # build output
 build/
 dist/
+dist_global/
+app/
+runtime/
+Student Renewal Reminders/
+Student Renewal Reminders.exe
 build_log.txt
 *.class
 *.jar

@@ -104,7 +104,7 @@ public final class Notifier {
             + "$xml=New-Object Windows.Data.Xml.Dom.XmlDocument; $xml.LoadXml('" + xml.replace("'", "''") + "'); "
             + "$toast=[Windows.UI.Notifications.ToastNotification]::new($xml); "
             + "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Microsoft.Windows.Explorer').Show($toast)";
-        return run(15, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script).code() == 0;
+        return run(15, "powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script).code() == 0;
     }
 
     private static String xmlEsc(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"); }

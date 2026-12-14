@@ -97,7 +97,10 @@ public final class Theme {
         UIManager.put("TableHeader.background", c("#e7eef2")); UIManager.put("TableHeader.foreground", TEXT);
         UIManager.put("List.background", CARD); UIManager.put("List.foreground", TEXT); UIManager.put("List.selectionBackground", c("#cfe2e8")); UIManager.put("List.selectionForeground", TEXT);
         UIManager.put("ScrollPane.background", BG); UIManager.put("Viewport.background", CARD);
+        UIManager.put("info", CARD); UIManager.put("infoText", TEXT);
         UIManager.put("ToolTip.background", CARD); UIManager.put("ToolTip.foreground", TEXT);
+        UIManager.put("ToolTip.border", BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BORDER, 1), BorderFactory.createEmptyBorder(4, 8, 4, 8)));
+        UIManager.put("ToolTip[Enabled].backgroundPainter", (Painter<JComponent>) (g, c, w, h) -> { g.setColor(CARD); g.fillRect(0, 0, w, h); });
         UIManager.put("TabbedPane.contentAreaColor", BG);
     }
 }

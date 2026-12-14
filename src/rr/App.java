@@ -16,6 +16,7 @@ public final class App {
     public final Store store;
     public JFrame frame;
     private JTabbedPane tabs;
+    private GlobalView globalView;
     private Dashboard dashboard;
     private StudentTable table;
     private StudentModel model;
@@ -42,11 +43,11 @@ public final class App {
         FILTERS = f.toArray(new String[0]);
     }
     static final String[] KEYS = {"tick", "name", "student_id", "country", "study_status", "email", "phone", "home_address", "visa", "reminder", "passport", "passport_expiry", "passport_returned", "documents", "complete", "personal_email", "gender", "intake_semester", "intake_admission", "programme", "mode", "online_payment"};
-    static final String[] LABELS = {"□ #", "Student", "Student ID", "Country", "Study status", "UniKL email", "HP number", "Home address", "Visa expiry", "Email reminder", "Passport number", "Passport expiry", "Passport returned", "Application status", "Complete", "Personal email", "Gender", "Intake semester", "Intake admission", "Programme title", "Mode", "Online payment"};
+    static final String[] LABELS = {"□ #", "Student", "Student ID", "Country", "Study status", "University email", "HP number", "Home address", "Visa expiry", "Email reminder", "Passport number", "Passport expiry", "Passport returned", "Application status", "Complete", "Personal email", "Gender", "Intake semester", "Intake admission", "Programme title", "Mode", "Online payment"};
     static final int[] WIDTHS = {76, 190, 125, 130, 150, 230, 125, 280, 120, 145, 160, 135, 130, 205, 95, 220, 80, 120, 120, 260, 120, 120};
     static final Map<String, String> SORTABLE = Map.ofEntries(Map.entry("name", "Student"), Map.entry("student_id", "Student ID"), Map.entry("study_status", "Study status"),
         Map.entry("visa", "Visa expiry"), Map.entry("documents", "Renewal progress"), Map.entry("country", "Country"), Map.entry("home_address", "Home address"),
-        Map.entry("email", "UniKL email"), Map.entry("personal_email", "Personal email"), Map.entry("gender", "Gender"), Map.entry("intake_semester", "Intake semester"),
+        Map.entry("email", "University email"), Map.entry("personal_email", "Personal email"), Map.entry("gender", "Gender"), Map.entry("intake_semester", "Intake semester"),
         Map.entry("intake_admission", "Intake admission"), Map.entry("programme", "Programme title"), Map.entry("mode", "Mode"), Map.entry("passport", "Passport number"),
         Map.entry("passport_expiry", "Passport expiry"), Map.entry("phone", "HP number"));
     static final Set<String> EDITABLE = Set.of("study_status", "passport_returned", "documents", "complete", "online_payment", "mode");
@@ -60,6 +61,7 @@ public final class App {
         if (!SORTABLE.containsKey(sortColumn)) sortColumn = "";
         sortReverse = store.get("last_sort_reverse", "0").equals("1");
         frame = new JFrame("Student Renewal Reminders");
+        applyUniversityBranding();
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         frame.setSize(1280, 780);
         frame.setMinimumSize(new Dimension(1000, 640));
@@ -77,7 +79,15 @@ public final class App {
         buildUi();
         refresh();
         new javax.swing.Timer(60_000, e -> refreshIfNewDay()).start();
-        frame.addWindowListener(new WindowAdapter() { public void windowActivated(WindowEvent e) { refreshIfNewDay(); } });
+        frame.addWindowListener(new WindowAdapter() {
+            public void windowActivated(WindowEvent e) {
+                refreshIfNewDay();
+                if (globalView != null) globalView.setWindowActive(true);
+            }
+            public void windowDeactivated(WindowEvent e) { if (globalView != null) globalView.setWindowActive(false); }
+            public void windowIconified(WindowEvent e) { if (globalView != null) globalView.setWindowActive(false); }
+            public void windowDeiconified(WindowEvent e) { if (globalView != null) globalView.setWindowActive(true); }
+        });
         javax.swing.Timer backup = new javax.swing.Timer(2500, e -> autoBackup());
         backup.setRepeats(false);
         backup.start();
@@ -92,16 +102,25 @@ public final class App {
 
     public void show() { frame.setVisible(true); }
 
+    /** Updates window title and email column label from University settings. */
+    public void applyUniversityBranding() {
+        String uni = store.uniName();
+        frame.setTitle(uni.isEmpty() ? "Student Renewal Reminders" : "Student Renewal Reminders — " + uni);
+        LABELS[5] = store.uniEmailLabel();
+    }
+
     void close() {
         saveViewState();
         try { store.runAutoBackup(true, false); } catch (RuntimeException ignored) { }
         store.save();
+        if (globalView != null) globalView.dispose();
         frame.dispose();
         System.exit(0);
     }
 
     // ------------------------------------------------------------ building the screen
     private void buildUi() {
+        if (globalView != null) globalView.dispose();
         frame.getContentPane().removeAll();
         frame.getContentPane().setBackground(BG);
         quickButtons.clear(); glance.clear();
@@ -109,10 +128,15 @@ public final class App {
         tabs.setFont(font(Font.BOLD, 14f));
         tabs.setBackground(BG);
         tabs.setOpaque(true);
+        globalView = new GlobalView(this);
         dashboard = new Dashboard(this);
+        tabs.addTab("Global", globalView);
         tabs.addTab("Dashboard", dashboard);
         tabs.addTab("Student list", buildListPage());
-        Runnable tabColors = () -> { for (int i = 0; i < tabs.getTabCount(); i++) tabs.setForegroundAt(i, i == tabs.getSelectedIndex() ? PRIMARY_DARK : MUTED); };
+        Runnable tabColors = () -> {
+            for (int i = 0; i < tabs.getTabCount(); i++) tabs.setForegroundAt(i, i == tabs.getSelectedIndex() ? PRIMARY_DARK : MUTED);
+            if (globalView != null) globalView.setActive(tabs.getSelectedIndex() == 0);
+        };
         tabs.addChangeListener(e -> tabColors.run());
         tabColors.run();
         frame.add(tabs);
@@ -484,6 +508,7 @@ public final class App {
         counts.put("notyet", notYet); counts.put("reminders", emailDue); counts.put("missing", missing); counts.put("waiting", waiting);
         counts.put("collected", collected); counts.put("submitted", submitted); counts.put("done", done);
         for (Map.Entry<String, Integer> e : counts.entrySet()) { JLabel gl = glance.get(e.getKey()); if (gl != null) gl.setText(String.valueOf(e.getValue())); }
+        if (globalView != null) globalView.update(all);
         dashboard.update(all, counts, emailDue);
         refreshCountryChoices(all);
         status.setText(emailDue + " visa reminder(s) due  ·  " + emailSent + " email(s) sent  ·  " + rows.size() + " student(s) shown");
@@ -728,9 +753,25 @@ public final class App {
         countryBox.setSelectedItem(country == null ? "All countries" : country);
         searchField.setText(search == null ? "" : search);
         loading = false;
-        tabs.setSelectedIndex(1);
+        tabs.setSelectedIndex(2);
         saveViewState();
         refresh();
+    }
+
+    /** Jumps to Student list filtered to the student's country, selects them, and opens their details dialog. */
+    public void showStudentInList(Student target) {
+        if (target == null) return;
+        String c = Util.cleanCountry(target.country);
+        showList("All students", c.isEmpty() ? "All countries" : canonicalCountry(c), null);
+        for (int i = 0; i < model.rows.size(); i++) {
+            if (model.rows.get(i).id == target.id) {
+                int viewRow = table.convertRowIndexToView(i);
+                table.setRowSelectionInterval(viewRow, viewRow);
+                table.scrollRectToVisible(table.getCellRect(viewRow, 0, true));
+                break;
+            }
+        }
+        SwingUtilities.invokeLater(() -> Dialogs.details(this, target));
     }
 
     // ------------------------------------------------------------ saving helpers

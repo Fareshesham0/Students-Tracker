@@ -227,6 +227,25 @@ public final class Store {
     }
     public synchronized int reminderMonths() { return getInt("visa_reminder_months", 3, 0, 24); }
 
+    // ---------- white-label university branding ----------
+    public synchronized String uniName() { return get("uni_name", "").trim(); }
+    public synchronized String uniCity() { String c = get("uni_city", "Kuala Lumpur").trim(); return c.isEmpty() ? "Kuala Lumpur" : c; }
+    public synchronized String uniEmailLabel() { String e = get("uni_email_label", "University email").trim(); return e.isEmpty() ? "University email" : e; }
+    public synchronized double uniLat() {
+        try { return Math.max(-85.0, Math.min(85.0, Double.parseDouble(get("uni_lat", "3.139").trim()))); } catch (NumberFormatException e) { return 3.139; }
+    }
+    public synchronized double uniLng() {
+        try { return Math.max(-180.0, Math.min(180.0, Double.parseDouble(get("uni_lng", "101.687").trim()))); } catch (NumberFormatException e) { return 101.687; }
+    }
+    public synchronized String uniHubLabel() {
+        String n = uniName(), c = uniCity();
+        return n.isEmpty() ? c : n + " · " + c;
+    }
+    public synchronized Path uniLogoPath() {
+        Path p = dir.resolve("university_logo.png");
+        return Files.exists(p) ? p : null;
+    }
+
     // ---------- backups ----------
     public synchronized boolean autoBackupEnabled() { return get("auto_backup_enabled", "1").equals("1"); }
     public synchronized Path backupFolder() {

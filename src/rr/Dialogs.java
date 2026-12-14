@@ -47,7 +47,7 @@ public final class Dialogs extends DataDialogs {
         renewal.setSelectedItem(Arrays.asList(Util.RENEWAL_STATUSES).contains(s.renewalStatus) ? s.renewalStatus : Util.RENEWAL_STATUSES[0]);
         f.add("Student name *", name); f.add("Student ID", sid); f.add("Country (citizenship)", country); f.add("Gender", gender);
         f.add("Student status", study); f.add("Intake semester", semF); f.add("Intake admission", admF); f.add("Programme title", progF); f.add("Mode (write anything)", modeBox);
-        f.add("UniKL email (student email)", email); f.add("Personal email", pemail); f.add("HP number / phone", phone);
+        f.add(app.store.uniEmailLabel() + " (student email)", email); f.add("Personal email", pemail); f.add("HP number / phone", phone);
         f.add("Address 1", a1); f.add("Address 2", a2); f.add("City", cityF); f.add("State", stateF); f.add("Postcode", postF);
         f.add("Visa expiry (date or any text)", visa);
         f.add("Passport number", pass); f.add("Passport expiry (date or any text)", pexp); f.add("Notes", notes); f.add("Other missing documents (comma separated)", custom);
@@ -121,7 +121,7 @@ public final class Dialogs extends DataDialogs {
         JPanel c = Ui.vbox();
         LocalDate due = Util.reminderDate(r.visaExpiry, st.reminderMonths());
         Ui.addAll(c, Ui.copyable(r.name, Font.BOLD, 22f, TEXT), Ui.copyable("Student ID: " + (r.studentId.isEmpty() ? "—" : r.studentId), Font.PLAIN, 13f, c("#617485")), Ui.gap(10));
-        String[][] vals = {{"UniKL email", dash(r.email)}, {"Personal email", dash(r.personalEmail)}, {"HP number / phone", dash(r.phone)}, {"Gender", dash(r.gender)},
+        String[][] vals = {{st.uniEmailLabel(), dash(r.email)}, {"Personal email", dash(r.personalEmail)}, {"HP number / phone", dash(r.phone)}, {"Gender", dash(r.gender)},
             {"Country (citizenship)", dash(r.country)}, {"Student status", dash(r.studyStatus)}, {"Intake semester", dash(r.intakeSemester)}, {"Intake admission", dash(r.intakeAdmission)},
             {"Programme title", dash(r.programme)}, {"Mode", dash(r.mode)}, {"Address 1", dash(r.address1)}, {"Address 2", dash(r.address2)},
             {"City", dash(r.city)}, {"State", dash(r.state)}, {"Postcode", dash(r.postcode)}, {"Home address (combined)", dash(r.fullAddress())},
@@ -441,8 +441,10 @@ public final class Dialogs extends DataDialogs {
                 rSep, Ui.wrap("Each student gets their own name, visa date and list of missing documents. This opens one email window per student.", 470, 12f, MUTED));
             Ui.addAll(c, box, Ui.gap(8));
         }
-        JComboBox<String> sendTo = Ui.combo(new String[]{"UniKL email", "Personal email", "Both emails"}, false);
-        sendTo.setSelectedItem(st.get("email_send_to", "UniKL email"));
+        String uniEmail = st.uniEmailLabel();
+        JComboBox<String> sendTo = Ui.combo(new String[]{uniEmail, "Personal email", "Both emails"}, false);
+        String savedTo = st.get("email_send_to", uniEmail);
+        sendTo.setSelectedItem(savedTo.equals("UniKL email") ? uniEmail : savedTo);
         JPanel toRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         toRow.add(Ui.label("Send to")); toRow.add(sendTo);
         Ui.addAll(c, toRow, Ui.gap(8));
@@ -595,6 +597,113 @@ public final class Dialogs extends DataDialogs {
             if (!app.saveStore()) return;
             d.dispose();
             app.refresh();
+        }));
+        d.setVisible(true);
+    }
+
+    /** White-label university branding: name, campus city/coordinates, email label, and custom logo. */
+    public static void universitySettings(App app) {
+        Store st = app.store;
+        JDialog d = Ui.dialog(app.frame, "University settings", 560, 470);
+        Ui.Form f = new Ui.Form();
+
+        JTextField nameF = Ui.field(st.uniName(), 30);
+        JTextField cityF = Ui.field(st.uniCity(), 30);
+        JTextField latF = Ui.field(String.valueOf(st.uniLat()), 14);
+        JTextField lngF = Ui.field(String.valueOf(st.uniLng()), 14);
+        JTextField emailLblF = Ui.field(st.uniEmailLabel(), 30);
+
+        String[][] presets = {
+            {"Choose a city preset...", "", "", ""},
+            {"Kuala Lumpur, Malaysia", "Kuala Lumpur", "3.139", "101.687"},
+            {"Cyberjaya / Putrajaya, Malaysia", "Cyberjaya", "2.921", "101.655"},
+            {"Shah Alam / Subang, Malaysia", "Shah Alam", "3.073", "101.518"},
+            {"Penang, Malaysia", "Penang", "5.416", "100.332"},
+            {"Johor Bahru, Malaysia", "Johor Bahru", "1.493", "103.741"},
+            {"Kuching, Malaysia", "Kuching", "1.553", "110.359"},
+            {"Kota Kinabalu, Malaysia", "Kota Kinabalu", "5.980", "116.073"},
+            {"Singapore", "Singapore", "1.352", "103.820"},
+            {"London, UK", "London", "51.507", "-0.128"},
+            {"Melbourne, Australia", "Melbourne", "-37.814", "144.963"},
+            {"Dubai, UAE", "Dubai", "25.205", "55.271"},
+            {"Istanbul, Turkey", "Istanbul", "41.008", "28.978"}
+        };
+        String[] presetNames = new String[presets.length];
+        for (int i = 0; i < presets.length; i++) presetNames[i] = presets[i][0];
+        JComboBox<String> presetBox = Ui.combo(presetNames, false);
+        presetBox.addActionListener(e -> {
+            int idx = presetBox.getSelectedIndex();
+            if (idx > 0) {
+                cityF.setText(presets[idx][1]);
+                latF.setText(presets[idx][2]);
+                lngF.setText(presets[idx][3]);
+            }
+        });
+
+        JPanel coordRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        coordRow.add(Ui.label("Lat")); coordRow.add(latF);
+        coordRow.add(Ui.label("Lng")); coordRow.add(lngF);
+
+        java.nio.file.Path[] pendingLogo = {null};
+        boolean[] clearLogo = {false};
+        JLabel logoStatus = Ui.label(st.uniLogoPath() != null ? "Custom logo active" : "Default app logo", Font.PLAIN, 12f, MUTED);
+        JPanel logoRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        logoRow.add(Ui.button("Choose logo...", () -> {
+            JFileChooser fc = new JFileChooser();
+            fc.setDialogTitle("Select university logo (PNG or JPG)");
+            fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Images (PNG, JPG)", "png", "jpg", "jpeg"));
+            if (fc.showOpenDialog(d) == JFileChooser.APPROVE_OPTION) {
+                pendingLogo[0] = fc.getSelectedFile().toPath();
+                clearLogo[0] = false;
+                logoStatus.setText("Selected: " + pendingLogo[0].getFileName());
+            }
+        }));
+        logoRow.add(Ui.button("Reset logo", () -> {
+            pendingLogo[0] = null;
+            clearLogo[0] = true;
+            logoStatus.setText("Default app logo");
+        }));
+        logoRow.add(logoStatus);
+
+        f.add("University name", nameF);
+        f.add("Campus city preset", presetBox);
+        f.add("Campus city", cityF);
+        f.add("Globe hub coordinates", coordRow);
+        f.add("Student email label", emailLblF);
+        f.add("University logo", logoRow);
+        f.addWide(Ui.muted("All 3D globe arcs fly to your campus coordinates, and your university name & logo appear across the app."));
+
+        Ui.dialogBody(d, f, Ui.button("Cancel", d::dispose), Ui.button("Save settings", Ui.Kind.PRIMARY, () -> {
+            double lat, lng;
+            try {
+                lat = Double.parseDouble(latF.getText().trim());
+                lng = Double.parseDouble(lngF.getText().trim());
+                if (lat < -85 || lat > 85 || lng < -180 || lng > 180) throw new NumberFormatException();
+            } catch (NumberFormatException ex) {
+                Ui.error(d, "Invalid coordinates", "Latitude must be between -85 and 85, and longitude between -180 and 180.");
+                return;
+            }
+            st.set("uni_name", nameF.getText().trim());
+            st.set("uni_city", cityF.getText().trim().isEmpty() ? "Kuala Lumpur" : cityF.getText().trim());
+            st.set("uni_lat", String.valueOf(lat));
+            st.set("uni_lng", String.valueOf(lng));
+            st.set("uni_email_label", emailLblF.getText().trim().isEmpty() ? "University email" : emailLblF.getText().trim());
+            try {
+                java.nio.file.Path dest = st.dir.resolve("university_logo.png");
+                if (clearLogo[0]) java.nio.file.Files.deleteIfExists(dest);
+                else if (pendingLogo[0] != null) {
+                    java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(pendingLogo[0].toFile());
+                    if (img == null) { Ui.error(d, "Invalid image", "Could not read that image file."); return; }
+                    javax.imageio.ImageIO.write(img, "png", dest.toFile());
+                }
+            } catch (Exception ex) {
+                Ui.error(d, "Could not save logo", ex.getMessage());
+                return;
+            }
+            if (!app.saveStore()) return;
+            d.dispose();
+            app.applyUniversityBranding();
+            app.rebuild();
         }));
         d.setVisible(true);
     }
