@@ -28,10 +28,12 @@ public final class GlobalView extends JPanel {
     private final GlobeCanvas globe;
 
     // Header widgets
-    private JLabel subHeaderLabel;
+    private JLabel subHeaderLabel, topTitleLabel;
     private JTextField searchBox;
     private JPopupMenu searchPopup;
+    private JPanel topBarPanel, topLeftWrap, topRightWrap, topTitleCenter, topSearchWrap;
     private JPanel topLeftControls, topRightControls;
+    private boolean topStacked = false;
     private JButton mapModeBtn, presentBtn, exitPresentBtn;
     private boolean presentationMode = false;
     private javax.swing.Timer presentTimer;
@@ -136,13 +138,53 @@ public final class GlobalView extends JPanel {
 
     private void adaptLayoutToWidth(int w) {
         if (w <= 0 || leftCardHost == null || rightHudPanel == null || urgentCard == null) return;
-        boolean compact = w < 1080;
-        int sideW = compact ? Theme.px(235) : Theme.px(295);
+        boolean compact = w < Theme.px(1080);
+        int sideW = compact ? Theme.px(230) : Theme.px(295);
         int rightW = compact ? Theme.px(235) : Theme.px(290);
-        int urgentW = compact ? Math.max(Theme.px(240), w - sideW - rightW - Theme.px(60)) : Theme.px(360);
+        int availCenter = w - Theme.px(44) - sideW - rightW - Theme.px(16);
+
         leftCardHost.setPreferredSize(new Dimension(sideW, 100));
         rightHudPanel.setPreferredSize(new Dimension(rightW, 100));
-        urgentCard.setPreferredSize(new Dimension(Math.min(Theme.px(360), urgentW), Theme.px(142)));
+
+        if (topSearchWrap != null) {
+            int sw = compact ? Theme.px(125) : Theme.px(185);
+            topSearchWrap.setPreferredSize(new Dimension(sw, Theme.px(30)));
+        }
+        if (topBarPanel != null && topLeftWrap != null && topRightWrap != null && topTitleCenter != null) {
+            int needed1Row = topLeftWrap.getPreferredSize().width
+                + topRightWrap.getPreferredSize().width
+                + topTitleCenter.getPreferredSize().width
+                + Theme.px(72);
+            boolean shouldStack = w < needed1Row;
+            if (shouldStack != topStacked) {
+                topStacked = shouldStack;
+                topBarPanel.removeAll();
+                if (shouldStack) {
+                    JPanel controlsRow = new TransparentPanel(new BorderLayout());
+                    controlsRow.add(topLeftWrap, BorderLayout.WEST);
+                    controlsRow.add(topRightWrap, BorderLayout.EAST);
+                    topBarPanel.add(controlsRow, BorderLayout.NORTH);
+                    topBarPanel.add(topTitleCenter, BorderLayout.SOUTH);
+                } else {
+                    topBarPanel.add(topLeftWrap, BorderLayout.WEST);
+                    topBarPanel.add(topTitleCenter, BorderLayout.CENTER);
+                    topBarPanel.add(topRightWrap, BorderLayout.EAST);
+                }
+            }
+            if (topTitleLabel != null) {
+                String uniName = app.store.uniName();
+                float baseSz = uniName.isEmpty() ? 28f : 22f;
+                topTitleLabel.setFont(font(Font.BOLD, shouldStack ? Math.min(18f, baseSz) : baseSz));
+            }
+        }
+
+        if (availCenter >= Theme.px(220)) {
+            int urgentW = Math.min(Theme.px(360), availCenter);
+            urgentCard.setPreferredSize(new Dimension(urgentW, Theme.px(142)));
+            urgentCard.setVisible(!urgentDismissed && selectedCountryCode == null && urgentCard.getClientProperty("hasDue") == Boolean.TRUE);
+        } else {
+            urgentCard.setVisible(false);
+        }
         revalidate();
     }
 
@@ -245,12 +287,11 @@ public final class GlobalView extends JPanel {
     }
 
     private JComponent buildTopBar() {
-        JPanel top = new TransparentPanel(new BorderLayout());
-        top.setBorder(BorderFactory.createEmptyBorder(0, 0, Theme.px(8), 0));
+        topBarPanel = new TransparentPanel(new BorderLayout(0, Theme.px(4)));
+        topBarPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, Theme.px(8), 0));
 
         // Left controls: 2D/3D Map toggle, Present, University Settings
-        JPanel leftWrap = new TransparentPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        leftWrap.setPreferredSize(new Dimension(Theme.px(320), Theme.px(44)));
+        topLeftWrap = new TransparentPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         topLeftControls = new TransparentPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         mapModeBtn = styleHudButton(Ui.button("2D Map", () -> {
             boolean flat = !globe.isFlatMode();
@@ -265,12 +306,12 @@ public final class GlobalView extends JPanel {
         topLeftControls.add(mapModeBtn);
         topLeftControls.add(presentBtn);
         topLeftControls.add(uniBtn);
-        leftWrap.add(topLeftControls);
-        top.add(leftWrap, BorderLayout.WEST);
+        topLeftWrap.add(topLeftControls);
+        topBarPanel.add(topLeftWrap, BorderLayout.WEST);
 
         // Center title (+ optional custom university logo & name)
-        JPanel center = new TransparentPanel();
-        center.setLayout(new BoxLayout(center, BoxLayout.Y_AXIS));
+        topTitleCenter = new TransparentPanel();
+        topTitleCenter.setLayout(new BoxLayout(topTitleCenter, BoxLayout.Y_AXIS));
         JPanel titleRow = new TransparentPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         java.nio.file.Path logoPath = app.store.uniLogoPath();
         if (logoPath != null) {
@@ -284,27 +325,26 @@ public final class GlobalView extends JPanel {
             } catch (Exception ignored) { }
         }
         String uniName = app.store.uniName();
-        JLabel title = new JLabel(uniName.isEmpty() ? "Global" : uniName + " — Global", SwingConstants.CENTER);
-        title.setFont(font(Font.BOLD, uniName.isEmpty() ? 28f : 22f));
-        title.setForeground(hudText());
-        titleRow.add(title);
+        topTitleLabel = new JLabel(uniName.isEmpty() ? "Global" : uniName + " — Global", SwingConstants.CENTER);
+        topTitleLabel.setFont(font(Font.BOLD, uniName.isEmpty() ? 28f : 22f));
+        topTitleLabel.setForeground(hudText());
+        titleRow.add(topTitleLabel);
         titleRow.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         subHeaderLabel = new JLabel("Your data", SwingConstants.CENTER);
         subHeaderLabel.setFont(font(Font.PLAIN, 12f));
         subHeaderLabel.setForeground(hudMuted());
         subHeaderLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        center.add(titleRow);
-        center.add(subHeaderLabel);
-        top.add(center, BorderLayout.CENTER);
+        topTitleCenter.add(titleRow);
+        topTitleCenter.add(subHeaderLabel);
+        topBarPanel.add(topTitleCenter, BorderLayout.CENTER);
 
         // Right controls: size, theme, search-to-fly (+ Exit Present button when presenting)
-        JPanel rightWrap = new TransparentPanel(new FlowLayout(FlowLayout.RIGHT, 6, 4));
-        rightWrap.setPreferredSize(new Dimension(Theme.px(340), Theme.px(44)));
+        topRightWrap = new TransparentPanel(new FlowLayout(FlowLayout.RIGHT, 6, 4));
 
         exitPresentBtn = styleHudButton(Ui.button("Exit Present (Esc)", () -> setPresentationMode(false)));
         exitPresentBtn.setVisible(false);
-        rightWrap.add(exitPresentBtn);
+        topRightWrap.add(exitPresentBtn);
 
         topRightControls = new TransparentPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         for (JButton b : app.sizeButtons()) topRightControls.add(styleHudButton(b));
@@ -312,10 +352,10 @@ public final class GlobalView extends JPanel {
         themeBtn.setToolTipText(app.themeButtonText());
         topRightControls.add(themeBtn);
 
-        JPanel searchWrap = new GlassCard(18);
-        searchWrap.setLayout(new BorderLayout(6, 0));
-        searchWrap.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
-        searchWrap.setPreferredSize(new Dimension(Theme.px(185), Theme.px(30)));
+        topSearchWrap = new GlassCard(18);
+        topSearchWrap.setLayout(new BorderLayout(6, 0));
+        topSearchWrap.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+        topSearchWrap.setPreferredSize(new Dimension(Theme.px(185), Theme.px(30)));
 
         JComponent magIcon = new JComponent() {
             @Override public Dimension getPreferredSize() { return new Dimension(14, 14); }
@@ -344,21 +384,21 @@ public final class GlobalView extends JPanel {
             app.showList("All students", selectedRawCountryOrNull(), q.isEmpty() ? null : q);
         });
         searchBox.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            public void insertUpdate(javax.swing.event.DocumentEvent e) { updateSearchPopup(searchWrap); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e) { updateSearchPopup(searchWrap); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { updateSearchPopup(searchWrap); }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { updateSearchPopup(topSearchWrap); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { updateSearchPopup(topSearchWrap); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { updateSearchPopup(topSearchWrap); }
         });
         JLabel hint = new JLabel("Ctrl K");
         hint.setFont(font(Font.PLAIN, 10f));
         hint.setForeground(hudSubtle());
-        searchWrap.add(magIcon, BorderLayout.WEST);
-        searchWrap.add(searchBox, BorderLayout.CENTER);
-        searchWrap.add(hint, BorderLayout.EAST);
-        topRightControls.add(searchWrap);
+        topSearchWrap.add(magIcon, BorderLayout.WEST);
+        topSearchWrap.add(searchBox, BorderLayout.CENTER);
+        topSearchWrap.add(hint, BorderLayout.EAST);
+        topRightControls.add(topSearchWrap);
 
-        rightWrap.add(topRightControls);
-        top.add(rightWrap, BorderLayout.EAST);
-        return top;
+        topRightWrap.add(topRightControls);
+        topBarPanel.add(topRightWrap, BorderLayout.EAST);
+        return topBarPanel;
     }
 
     /** Instant Search-to-Fly dropdown: matches countries and students as you type. */
@@ -468,7 +508,7 @@ public final class GlobalView extends JPanel {
         unmappedPill = new GlassCard(14);
         unmappedPill.setLayout(new BorderLayout());
         unmappedPill.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
-        unmappedPill.setMaximumSize(new Dimension(Theme.px(280), Theme.px(32)));
+        unmappedPill.setMaximumSize(new Dimension(Theme.px(280), Theme.px(52)));
         unmappedPill.setAlignmentX(Component.LEFT_ALIGNMENT);
         unmappedLabel = new JLabel(" ");
         unmappedLabel.setFont(font(Font.PLAIN, 11.5f));
@@ -833,7 +873,7 @@ public final class GlobalView extends JPanel {
 
         openDueBtn.setVisible(needToday > 0);
         if (unmappedCount > 0) {
-            unmappedLabel.setText("!  " + unmappedCount + " student(s) not on the map: country not recognised");
+            unmappedLabel.setText("<html>!  " + unmappedCount + " student(s) not on the map: country not recognised</html>");
             unmappedPill.setVisible(true);
         } else {
             unmappedPill.setVisible(false);
@@ -889,7 +929,10 @@ public final class GlobalView extends JPanel {
                     anyDue = true; break;
                 }
             }
-            urgentCard.setVisible(!urgentDismissed && anyDue);
+            boolean showUrgent = !urgentDismissed && anyDue;
+        urgentCard.putClientProperty("hasDue", anyDue);
+        if (getWidth() > 0) adaptLayoutToWidth(getWidth());
+        else urgentCard.setVisible(showUrgent);
         }
 
         int emailsDue = 0, readyStart = 0, visaSoon = 0, visaExpired = 0, missingDocs = 0, passSoon = 0, stillStudying = 0;
@@ -1534,7 +1577,7 @@ public final class GlobalView extends JPanel {
 
         private void tick() {
             boolean fast = dragging || flying || Math.abs(velLng) > 0.0005 || Math.abs(velLat) > 0.0005;
-            int desiredDelay = fast ? 30 : 50;
+            int desiredDelay = fast ? 35 : 120;
             if (timer.getDelay() != desiredDelay) timer.setDelay(desiredDelay);
             animTime += desiredDelay / 1000.0;
             if (flying) {
@@ -1551,7 +1594,7 @@ public final class GlobalView extends JPanel {
                     velLng *= 0.90;
                     velLat *= 0.90;
                 } else if (hoveredPill == null && focusedCode == null) {
-                    camLng += 0.0018;
+                    camLng += 0.0040;
                 }
             }
             if (!flying) {
