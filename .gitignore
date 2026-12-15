@@ -6,6 +6,8 @@ app/
 runtime/
 Student Renewal Reminders/
 Student Renewal Reminders.exe
+Students Tracker/
+Students Tracker.exe
 build_log.txt
 *.class
 *.jar

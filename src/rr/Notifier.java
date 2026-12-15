@@ -130,7 +130,7 @@ public final class Notifier {
             if (Util.readyToStart(s, months, now)) ready++;
         }
         String message = dueSummary(visaDue, soon, ready);
-        boolean ok = message.isEmpty() || toast("Student renewal reminders", message);
+        boolean ok = message.isEmpty() || toast("Students Tracker", message);
         if (ok) {
             store.set("last_notification_date", today);
             store.save();

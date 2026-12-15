@@ -143,7 +143,7 @@ public final class PdfExport {
 
     private static void footer(BufferedImage img, Data d, int page, int pages) {
         Graphics2D g = g(img);
-        text(g, "Student renewal reminders  ·  " + Util.fmtLong(d.today), M, H - 44, font(Font.PLAIN, 24), MUTED);
+        text(g, "Students Tracker  ·  " + Util.fmtLong(d.today), M, H - 44, font(Font.PLAIN, 24), MUTED);
         textRight(g, "Page " + page + " of " + pages, W - M, H - 44, font(Font.PLAIN, 24), MUTED);
         g.dispose();
     }

@@ -30,7 +30,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $appName = "Student Renewal Reminders"
+          $appName = "Students Tracker"
           $appVer = "3.1"
 
           New-Item -ItemType Directory -Force build\classes, build\input, dist\setup | Out-Null
@@ -71,14 +71,14 @@ jobs:
 
       - name: Zip the portable app folder
         shell: pwsh
-        run: Compress-Archive -Path "dist\Student Renewal Reminders" -DestinationPath "dist\Student-Renewal-Reminders-portable.zip"
+        run: Compress-Archive -Path "dist\Students Tracker" -DestinationPath "dist\Students-Tracker-portable.zip"
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-build
           path: |
             dist/setup/*.exe
-            dist/Student-Renewal-Reminders-portable.zip
+            dist/Students-Tracker-portable.zip
 
       - name: Attach to the GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
@@ -86,4 +86,4 @@ jobs:
         with:
           files: |
             dist/setup/*.exe
-            dist/Student-Renewal-Reminders-portable.zip
+            dist/Students-Tracker-portable.zip

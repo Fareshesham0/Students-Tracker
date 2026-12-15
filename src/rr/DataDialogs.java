@@ -58,11 +58,11 @@ public class DataDialogs {
     };
 
     public static void help(App app) {
-        JDialog d = Ui.dialog(app.frame, "How to use Student Renewal Reminders", 700, 650);
+        JDialog d = Ui.dialog(app.frame, "How to use Students Tracker", 700, 650);
         JPanel content = new JPanel(new BorderLayout(0, 8));
         content.setOpaque(false);
         JPanel head = Ui.vbox();
-        Ui.addAll(head, Ui.title("Welcome to Student Renewal Reminders", 20f), Ui.gap(2),
+        Ui.addAll(head, Ui.title("Welcome to Students Tracker", 20f), Ui.gap(2),
             Ui.wrap("Keep track of international students' visas and know when to send each email. Here is how to get started:", 640, 13f, MUTED));
         content.add(head, BorderLayout.NORTH);
         StringBuilder html = new StringBuilder("<html><body style='font-family:" + fontName + ";font-size:13pt;color:" + hex(TEXT) + ";margin:6px'>");

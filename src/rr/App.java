@@ -60,7 +60,7 @@ public final class App {
         sortColumn = store.get("last_sort_column", "");
         if (!SORTABLE.containsKey(sortColumn)) sortColumn = "";
         sortReverse = store.get("last_sort_reverse", "0").equals("1");
-        frame = new JFrame("Student Renewal Reminders");
+        frame = new JFrame("Students Tracker");
         applyUniversityBranding();
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         frame.setSize(1280, 780);
@@ -105,7 +105,7 @@ public final class App {
     /** Updates window title and email column label from University settings. */
     public void applyUniversityBranding() {
         String uni = store.uniName();
-        frame.setTitle(uni.isEmpty() ? "Student Renewal Reminders" : "Student Renewal Reminders — " + uni);
+        frame.setTitle(uni.isEmpty() ? "Students Tracker" : "Students Tracker — " + uni);
         LABELS[5] = store.uniEmailLabel();
     }
 
@@ -156,7 +156,7 @@ public final class App {
 
         JPanel heading = Ui.panel(new BorderLayout());
         JPanel titles = Ui.vbox();
-        Ui.addAll(titles, Ui.title("Student renewal reminders", 22f));
+        Ui.addAll(titles, Ui.title("Students Tracker", 22f));
         JPanel legend = Ui.panel(new FlowLayout(FlowLayout.LEFT, 0, 4));
         String[][] legendItems = {{"Reminder passed", "#a8323e"}, {"Email sent", "#397d4c"}, {"Due within 30 days", "#aa7a12"}, {"Later", "#617485"}};
         for (String[] li : legendItems) {
@@ -1142,7 +1142,7 @@ public final class App {
             boolean synced = Notifier.windows() && !savedTaskCmd.equals(expectedCmd) && Notifier.createTask().isEmpty();
             boolean markNotified = false;
             if (!alreadyNotifiedToday) {
-                markNotified = toastMsg.isEmpty() || Notifier.toast("Student renewal reminders", toastMsg);
+                markNotified = toastMsg.isEmpty() || Notifier.toast("Students Tracker", toastMsg);
             }
             boolean finalMark = markNotified;
             if (synced || finalMark) {

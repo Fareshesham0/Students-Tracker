@@ -1,4 +1,4 @@
-// Student Renewal Reminders - version 3.1
+// Students Tracker - version 3.1
 package rr;
 
 import javax.swing.*;
@@ -48,7 +48,7 @@ public final class Main {
                 SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(null,
                     "Something unexpected happened: " + (err.getMessage() == null ? err.getClass().getSimpleName() : err.getMessage())
                         + "\n\nDetails were saved to:\n" + dir.resolve("error.log"),
-                    "Student Renewal Reminders", JOptionPane.ERROR_MESSAGE));
+                    "Students Tracker", JOptionPane.ERROR_MESSAGE));
             }
         });
     }
@@ -63,8 +63,8 @@ public final class Main {
         }
         if (!acquireInstanceLock(dataDir)) {
             JOptionPane.showMessageDialog(null,
-                "Student Renewal Reminders is already open.\nPlease switch to the open window on your taskbar.",
-                "Student Renewal Reminders", JOptionPane.INFORMATION_MESSAGE);
+                "Students Tracker is already open.\nPlease switch to the open window on your taskbar.",
+                "Students Tracker", JOptionPane.INFORMATION_MESSAGE);
             System.exit(0);
         }
         Store store = new Store(dataDir);

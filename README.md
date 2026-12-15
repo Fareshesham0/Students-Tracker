@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Student Renewal Reminders Logo" width="84" />
+  <img src="assets/logo.png" alt="Students Tracker Logo" width="84" />
 </p>
 
-<h1 align="center">Student Renewal Reminders</h1>
+<h1 align="center">Students Tracker</h1>
 
 <p align="center">
   <strong>An offline Windows desktop dashboard for university International Student Offices to track student visa renewals, passport expiries, and reminder emails.</strong>
@@ -46,10 +46,10 @@
 1. Click **Code → Download ZIP** on this page and extract the folder.
 2. Double-click **`Setup.exe`**.
    - Automatically checks for Java 21 (and installs **Temurin JDK 21** if missing).
-   - Builds **`Student Renewal Reminders.exe`** right in the main folder and optionally adds a **Desktop shortcut**.
-3. Open **`Student Renewal Reminders.exe`**.
+   - Builds **`Students Tracker.exe`** right in the main folder and optionally adds a **Desktop shortcut**.
+3. Open **`Students Tracker.exe`**.
 
-> **Windows SmartScreen note:** Because the app is not code-signed, Windows may show *"Windows protected your PC"* the first time you run `Setup.exe` or `Student Renewal Reminders.exe`. Click **More info → Run anyway**.
+> **Windows SmartScreen note:** Because the app is not code-signed, Windows may show *"Windows protected your PC"* the first time you run `Setup.exe` or `Students Tracker.exe`. Click **More info → Run anyway**.
 
 You can also download prebuilt installers directly from the **[Releases](../../releases)** tab whenever a release tag (e.g. `v3.2`) is published.
 
@@ -90,7 +90,7 @@ You can also download prebuilt installers directly from the **[Releases](../../r
 
 ## Automatic Releases (GitHub Actions)
 
-Pushing a version tag (or running **Build Windows installer** from the **Actions** tab) automatically compiles, runs all 41 unit tests, builds `Student Renewal Reminders Setup.exe` and `Student-Renewal-Reminders-portable.zip`, and attaches them to a GitHub Release:
+Pushing a version tag (or running **Build Windows installer** from the **Actions** tab) automatically compiles, runs all 41 unit tests, builds `Students Tracker Setup.exe` and `Students-Tracker-portable.zip`, and attaches them to a GitHub Release:
 
 ```bash
 git tag v3.2

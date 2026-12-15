@@ -22,7 +22,7 @@ namespace StudentRenewalSetup
 
     public sealed class SetupForm : Form
     {
-        private const string AppName = "Student Renewal Reminders";
+        private const string AppName = "Students Tracker";
         private const string AppVer = "3.1";
 
         private readonly string baseDir;
@@ -309,6 +309,7 @@ namespace StudentRenewalSetup
                     System.Threading.Thread.Sleep(500);
 
                     SafeDeleteFile(mainExe + ".old");
+                    SafeDeleteFile(Path.Combine(baseDir, "Student Renewal Reminders.exe"));
                     SafeDeleteDir(mainAppSub);
                     SafeDeleteDir(mainRuntimeSub);
                     SafeReplaceFile(Path.Combine(builtApp, AppName + ".exe"), mainExe);
