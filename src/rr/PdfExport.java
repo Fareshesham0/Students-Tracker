@@ -36,9 +36,10 @@ public final class PdfExport {
     /** Everything the pages show, computed from the student list and today's date. */
     private static final class Data {
         LocalDate today = LocalDate.now();
+        String uniName;
         List<Student> active = new ArrayList<>();
         List<Util.CountryCount> groups, named = new ArrayList<>();
-        int emailDue, missing, passports, soon, ready;
+        int emailDue, submitted, passports, soon, ready;
         int[] statusCounts = new int[Util.RENEWAL_STATUSES.length];
         int[] studyCounts = new int[Util.STUDY_STATUSES.length];
         List<Student> archivedFinished = new ArrayList<>();
@@ -47,6 +48,7 @@ public final class PdfExport {
         List<Up> ups = new ArrayList<>();
 
         Data(Store store) {
+            uniName = store.uniName();
             int reminderMonths = store.reminderMonths();
             for (Student s : store.active()) active.add(s);
             List<String> raw = new ArrayList<>();
@@ -55,7 +57,7 @@ public final class PdfExport {
             for (Util.CountryCount g : groups) if (!g.label().equals("Not set")) named.add(g);
             for (Student s : active) {
                 if (Util.emailDue(s, reminderMonths, today)) emailDue++;
-                if (Util.hasMissingDocuments(s)) missing++;
+                if (!Util.finished(s) && Util.isSubmitted(s.renewalStatus)) submitted++;
                 if (Util.passportSoon(s, today)) passports++;
                 if (Util.visaSoon(s, today)) soon++;
                 if (Util.readyToStart(s, reminderMonths, today)) ready++;
@@ -152,14 +154,15 @@ public final class PdfExport {
     private static BufferedImage summaryPage(Data d) {
         BufferedImage img = blank();
         Graphics2D g = g(img);
-        header(g, d, "Student visa renewals", "Summary as of " + Util.fmtLong(d.today));
+        String sub = (d.uniName.isEmpty() ? "" : d.uniName + "  ·  ") + "Summary as of " + Util.fmtLong(d.today);
+        header(g, d, "Student visa renewals", sub);
 
         // KPI cards
-        String[] labels = {"Active students", "Countries", "Visa emails to send", "Need documents", "Passports expiring"};
-        String[] values = {"" + d.active.size(), "" + d.named.size(), "" + d.emailDue, "" + d.missing, "" + d.passports};
+        String[] labels = {"Active students", "Countries", "Visa emails to send", "Submitted to EMGS", "Passports expiring"};
+        String[] values = {"" + d.active.size(), "" + d.named.size(), "" + d.emailDue, "" + d.submitted, "" + d.passports};
         String[] notes = {"in the list", d.named.isEmpty() ? "none added yet" : "most: " + d.named.get(0).label() + " (" + d.named.get(0).count() + ")", d.emailDue > 0 ? "to send now" : "nothing to send",
-            d.missing > 0 ? "students to chase" : "nothing missing", d.passports > 0 ? "within 6 months" : "none soon"};
-        Color[] accent = {PRIMARY, GREEN, AMBER, RED, BROWN};
+            d.submitted > 0 ? "with EMGS" : "none submitted", d.passports > 0 ? "within 6 months" : "none soon"};
+        Color[] accent = {PRIMARY, GREEN, AMBER, PURPLE, BROWN};
         int gap = 26, cw = (W - 2 * M - 4 * gap) / 5, cy = 236, ch = 200;
         for (int i = 0; i < 5; i++) {
             int x = M + i * (cw + gap);
@@ -192,43 +195,51 @@ public final class PdfExport {
         if (list.isEmpty()) text(g, "No students added yet.", M + 36, ry + 40, font(Font.PLAIN, 30), MUTED);
 
         // progress (top right)
-        int rx = M + lw + 30, rw = W - M - rx, ph1 = 530;
+        int rx = M + lw + 30, rw = W - M - rx, ph1 = 445;
         panel(g, rx, py, rw, ph1, "Application status", null);
         Color[] sc = {GREY, AMBER, TEAL, PURPLE, BROWN, new Color(0x5c, 0x85, 0xb5), GREEN};
         int totalStatus = 0; for (int n : d.statusCounts) totalStatus += n;
-        int bx = rx + 36, bw = rw - 72, by = py + 94;
+        int bx = rx + 36, bw = rw - 72, by = py + 86;
         if (totalStatus > 0) {
             int x0 = bx;
             for (int i = 0; i < d.statusCounts.length; i++) {
                 int w = (int) Math.round((double) bw * d.statusCounts[i] / totalStatus);
                 if (i == d.statusCounts.length - 1) w = bx + bw - x0;
-                g.setColor(sc[i]); g.fillRect(x0, by, Math.max(0, w - 3), 38);
+                g.setColor(sc[i]); g.fillRect(x0, by, Math.max(0, w - 3), 30);
                 x0 += w;
             }
-        } else { g.setColor(LINE); g.fillRect(bx, by, bw, 38); }
+        } else { g.setColor(LINE); g.fillRect(bx, by, bw, 30); }
         String[] names = {"Not yet (renewal not started)", "Waiting for documents", "Documents collected", "Submitted to EMGS", "EMGS requested passport", "EMGS issued visa", "Renewal done"};
         for (int i = 0; i < names.length; i++) {
-            int y = by + 96 + i * 50;
-            g.setColor(sc[i]); g.fillOval(bx, y - 22, 24, 24);
-            text(g, names[i], bx + 44, y, font(Font.PLAIN, 30), INK);
-            textRight(g, "" + d.statusCounts[i], bx + bw, y, font(Font.BOLD, 30), INK);
+            int y = by + 76 + i * 44;
+            g.setColor(sc[i]); g.fillOval(bx, y - 20, 22, 22);
+            text(g, names[i], bx + 40, y, font(Font.PLAIN, 28), INK);
+            textRight(g, "" + d.statusCounts[i], bx + bw, y, font(Font.BOLD, 28), INK);
         }
 
-        // study status (middle right)
-        int sy = py + ph1 + 30, sh = 190;
+        // study status (middle right — clean 2-column grid with full readable labels)
+        int sy = py + ph1 + 24, sh = 295;
         panel(g, rx, sy, rw, sh, "Study status", "all students, archived too");
         Color[] stc = {TEAL, AMBER, AMBER, TEAL, AMBER, GREEN, RED};
-        String[] stn = {"In Study", "Defer NonMC", "Defer UnReg", "VIVA PG", "Ext. VIVA", "Completed", "Quitted"};
-        int sw = (rw - 72) / stn.length;
+        String[] stn = {"In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted"};
+        int sCols = 2, sGapX = 18, sGapY = 10;
+        int tileW = (rw - 72 - sGapX) / sCols;
+        int tileH = 42;
+        int sStartY = sy + 78;
         for (int i = 0; i < stn.length; i++) {
-            int x = rx + 36 + i * sw;
-            g.setColor(stc[i]); g.fillRoundRect(x, sy + 86, 8, 80, 6, 6);
-            text(g, "" + d.studyCounts[i], x + 24, sy + 138, font(Font.BOLD, 56), INK);
-            text(g, fit(g, stn[i], font(Font.PLAIN, 22), sw - 30), x + 24, sy + 168, font(Font.PLAIN, 22), MUTED);
+            int col = i / 4, row = i % 4;
+            int tx = rx + 36 + col * (tileW + sGapX);
+            int ty = sStartY + row * (tileH + sGapY);
+            g.setColor(PANEL);
+            g.fill(new RoundRectangle2D.Double(tx, ty, tileW, tileH, 10, 10));
+            g.setColor(stc[i]);
+            g.fillRoundRect(tx, ty, 8, tileH, 6, 6);
+            text(g, fit(g, stn[i], font(Font.PLAIN, 24), tileW - 105), tx + 22, ty + 29, font(Font.PLAIN, 24), INK);
+            textRight(g, "" + d.studyCounts[i], tx + tileW - 18, ty + 31, font(Font.BOLD, 28), INK);
         }
 
         // months (bottom right)
-        int my = sy + sh + 30, mh = py + ph - my;
+        int my = sy + sh + 24, mh = py + ph - my;
         panel(g, rx, my, rw, mh, "Visa expiries by month", d.monthTotal + " expiring in the next 12 months");
         int top2 = 1; for (int[] m : d.months) top2 = Math.max(top2, m[2]);
         int slot = (rw - 40) / 12, base = my + mh - 90, chartH = base - (my + 130);
@@ -289,7 +300,7 @@ public final class PdfExport {
         if (page == 0) {
             panel(g, rx, ty, rw, 640, "What needs doing", null);
             String[][] rows = {{"Visa emails to send", "" + d.emailDue}, {"Visa expired or within 30 days", "" + d.soon},
-                {"Students needing documents", "" + d.missing}, {"Passports expiring in 6 months", "" + d.passports}, {"Ready to start renewal", "" + d.ready}};
+                {"Submitted to EMGS", "" + d.submitted}, {"Passports expiring in 6 months", "" + d.passports}, {"Ready to start renewal", "" + d.ready}};
             Color[] cc = {AMBER, RED, RED, BROWN, PRIMARY};
             for (int i = 0; i < rows.length; i++) {
                 int y = ty + 130 + i * 90;
