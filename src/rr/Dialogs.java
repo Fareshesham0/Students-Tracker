@@ -206,11 +206,20 @@ public final class Dialogs extends DataDialogs {
         bodyScroll.setBorder(null);
         bodyScroll.getViewport().setBackground(BG);
         bodyScroll.getVerticalScrollBar().setUnitIncrement(16);
-        Ui.dialogBody(d, bodyScroll, Ui.button("Copy all details", () -> { Ui.toClipboard(all.toString().trim()); app.showSaved("Student details copied"); }), Ui.button("Close", d::dispose), Ui.button("Add contact note", () -> {
-            String note = input.getText().trim();
-            if (note.isEmpty()) return;
-            st.addNote(r.id, note); boolean saved = app.saveStore(); input.setText(""); fill.run(); if (saved) app.showSaved("Contact note saved");
-        }));
+        Ui.dialogBody(d, bodyScroll,
+            Ui.button("Edit student", Ui.Kind.PRIMARY, () -> {
+                d.dispose();
+                app.editStudent(r);
+                Student updated = st.find(r.id);
+                if (updated != null) details(app, updated);
+            }),
+            Ui.button("Copy all details", () -> { Ui.toClipboard(all.toString().trim()); app.showSaved("Student details copied"); }),
+            Ui.button("Close", d::dispose),
+            Ui.button("Add contact note", () -> {
+                String note = input.getText().trim();
+                if (note.isEmpty()) return;
+                st.addNote(r.id, note); boolean saved = app.saveStore(); input.setText(""); fill.run(); if (saved) app.showSaved("Contact note saved");
+            }));
         d.setVisible(true);
     }
 
