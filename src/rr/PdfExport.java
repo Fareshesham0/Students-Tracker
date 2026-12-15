@@ -37,6 +37,7 @@ public final class PdfExport {
     private static final class Data {
         LocalDate today = LocalDate.now();
         String uniName;
+        BufferedImage uniLogo;
         List<Student> active = new ArrayList<>();
         List<Util.CountryCount> groups, named = new ArrayList<>();
         int emailDue, submitted, passports, soon, ready;
@@ -49,6 +50,10 @@ public final class PdfExport {
 
         Data(Store store) {
             uniName = store.uniName();
+            Path lp = store.uniLogoPath();
+            if (lp != null) {
+                try { uniLogo = ImageIO.read(lp.toFile()); } catch (Exception ignored) { }
+            }
             int reminderMonths = store.reminderMonths();
             for (Student s : store.active()) active.add(s);
             List<String> raw = new ArrayList<>();
@@ -137,7 +142,12 @@ public final class PdfExport {
     }
 
     private static void header(Graphics2D g, Data d, String title, String sub) {
-        g.drawImage(Images.logo(110), M, 60, null);
+        if (d.uniLogo != null) {
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.drawImage(d.uniLogo, M, 60, 110, 110, null);
+        } else {
+            g.drawImage(Images.logo(110), M, 60, null);
+        }
         text(g, title, M + 140, 112, font(Font.BOLD, 58), INK);
         text(g, sub, M + 142, 160, font(Font.PLAIN, 28), MUTED);
         g.setColor(PRIMARY); g.fillRect(M, 196, W - 2 * M, 5);
@@ -154,8 +164,8 @@ public final class PdfExport {
     private static BufferedImage summaryPage(Data d) {
         BufferedImage img = blank();
         Graphics2D g = g(img);
-        String sub = (d.uniName.isEmpty() ? "" : d.uniName + "  ·  ") + "Summary as of " + Util.fmtLong(d.today);
-        header(g, d, "Student visa renewals", sub);
+        String title = d.uniName.isEmpty() ? "Students Tracker" : d.uniName + " — Students Tracker";
+        header(g, d, title, "Summary as of " + Util.fmtLong(d.today));
 
         // KPI cards
         String[] labels = {"Active students", "Countries", "Visa emails to send", "Submitted to EMGS", "Passports expiring"};

@@ -1079,7 +1079,7 @@ public final class App {
 
     /** Saves the dashboard as a PDF for presenting, then opens it. */
     void exportDashboardPdf() {
-        Path p = DataDialogs.saveFile(frame, "Save the dashboard as a PDF", "Student renewals dashboard " + LocalDate.now() + ".pdf");
+        Path p = DataDialogs.saveFile(frame, "Save the dashboard as a PDF", "Students Tracker dashboard " + LocalDate.now() + ".pdf");
         if (p == null) return;
         String name = p.getFileName().toString();
         if (!name.toLowerCase(Locale.ROOT).endsWith(".pdf")) p = p.resolveSibling(name + ".pdf");
