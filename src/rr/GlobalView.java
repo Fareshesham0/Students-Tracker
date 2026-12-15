@@ -1459,7 +1459,11 @@ public final class GlobalView extends JPanel {
 
         private boolean dragging = false;
         private int lastMouseX, lastMouseY;
+        private long lastDragRepaintMs = 0;
         private double animTime = 0;
+        private BufferedImage bgCache;
+        private int bgCacheW = -1, bgCacheH = -1;
+        private boolean bgCacheDark = false;
 
         private final double[] starX = new double[140];
         private final double[] starY = new double[140];
@@ -1496,11 +1500,7 @@ public final class GlobalView extends JPanel {
                 }
                 @Override public void mouseReleased(MouseEvent e) {
                     dragging = false;
-                    if (!flatMode && (Math.abs(velLng) > 0.0004 || Math.abs(velLat) > 0.0004)) {
-                        ensureTimer();
-                    } else {
-                        repaint(); // snap to full HD after drag
-                    }
+                    repaint();
                 }
                 @Override public void mouseClicked(MouseEvent e) {
                     PillHit hit = findPill(e.getX(), e.getY());
@@ -1530,7 +1530,11 @@ public final class GlobalView extends JPanel {
                         camLng += velLng;
                         camLat = clamp(camLat + velLat, Math.toRadians(-68), Math.toRadians(68));
                     }
-                    repaint();
+                    long now = System.currentTimeMillis();
+                    if (now - lastDragRepaintMs >= 33) {
+                        lastDragRepaintMs = now;
+                        repaint();
+                    }
                 }
                 @Override public void mouseMoved(MouseEvent e) {
                     PillHit hit = findPill(e.getX(), e.getY());
@@ -1557,11 +1561,8 @@ public final class GlobalView extends JPanel {
                 repaint();
             });
 
-            timer = new javax.swing.Timer(35, e -> tick());
-        }
-
-        private void ensureTimer() {
-            if (!timer.isRunning()) timer.start();
+            timer = new javax.swing.Timer(45, e -> tick());
+            timer.start();
         }
 
         boolean isFlatMode() { return flatMode; }
@@ -1600,7 +1601,6 @@ public final class GlobalView extends JPanel {
             flyProgress = 0.0;
             flying = true;
             velLat = 0; velLng = 0;
-            ensureTimer();
         }
 
         void clearFocus() {
@@ -1617,15 +1617,11 @@ public final class GlobalView extends JPanel {
             flyTargetZoom = 1.0;
             flyProgress = 0.0;
             flying = true;
-            ensureTimer();
         }
 
         void setAnimating(boolean on) {
-            if (!on) {
-                if (timer.isRunning()) timer.stop();
-            } else if (flying || Math.abs(velLng) > 0.0004 || Math.abs(velLat) > 0.0004) {
-                ensureTimer();
-            }
+            if (on) { if (!timer.isRunning()) timer.start(); }
+            else { if (timer.isRunning()) timer.stop(); }
         }
 
         void stopTimer() { timer.stop(); }
@@ -1636,8 +1632,10 @@ public final class GlobalView extends JPanel {
         }
 
         private void tick() {
-            animTime += 0.035;
-            boolean stillMoving = false;
+            boolean fast = dragging || flying || Math.abs(velLng) > 0.0005 || Math.abs(velLat) > 0.0005;
+            int desiredDelay = fast ? 35 : 120;
+            if (timer.getDelay() != desiredDelay) timer.setDelay(desiredDelay);
+            animTime += desiredDelay / 1000.0;
             if (flying) {
                 flyProgress = Math.min(1.0, flyProgress + 0.055);
                 double k = 1.0 - Math.pow(1.0 - flyProgress, 3.0); // cubic ease-out
@@ -1645,22 +1643,20 @@ public final class GlobalView extends JPanel {
                 camLng = flyStartLng + (flyTargetLng - flyStartLng) * k;
                 zoomFactor = flyStartZoom + (flyTargetZoom - flyStartZoom) * k;
                 if (flyProgress >= 1.0) flying = false;
-                else stillMoving = true;
             } else if (!dragging) {
-                if (Math.abs(velLng) > 0.0004 || Math.abs(velLat) > 0.0004) {
+                if (Math.abs(velLng) > 0.0002 || Math.abs(velLat) > 0.0002) {
                     camLng += velLng;
                     camLat = clamp(camLat + velLat, Math.toRadians(-68), Math.toRadians(68));
-                    velLng *= 0.88;
-                    velLat *= 0.88;
-                    stillMoving = Math.abs(velLng) > 0.0004 || Math.abs(velLat) > 0.0004;
-                    if (!stillMoving) { velLng = 0; velLat = 0; }
+                    velLng *= 0.90;
+                    velLat *= 0.90;
+                } else if (hoveredPill == null && focusedCode == null) {
+                    camLng += 0.0040;
                 }
             }
             if (!flying) {
                 if (camLng > Math.PI) camLng -= Math.PI * 2;
                 if (camLng < -Math.PI) camLng += Math.PI * 2;
             }
-            if (!stillMoving) timer.stop(); // 0% CPU & GPU when settled
             repaint();
         }
 
@@ -1891,22 +1887,28 @@ public final class GlobalView extends JPanel {
             double baseR = Math.min(w * 0.24, h * 0.34);
             double radius = Math.max(100, baseR * zoomFactor);
 
-            // 1. Background
-            Paint bgPaint = new RadialGradientPaint(
-                new Point2D.Double(cx, cy), (float) Math.max(w, h) * 0.65f,
-                new float[]{0f, 0.55f, 1f},
-                dark
-                    ? new Color[]{col("#0d1b44"), col("#070f28"), col("#040815")}
-                    : new Color[]{col("#f4f8fc"), col("#e4edf7"), col("#d5e2f0")}
-            );
-            g2.setPaint(bgPaint);
-            g2.fillRect(0, 0, w, h);
-
-            // 2. Coordinate grid
-            g2.setColor(dark ? new Color(70, 110, 195, 18) : new Color(90, 120, 160, 22));
-            int step = 48;
-            for (int x = step; x < w; x += step) g2.drawLine(x, 0, x, h);
-            for (int y = step; y < h; y += step) g2.drawLine(0, y, w, y);
+            // 1 & 2. Cached space/atlas background + coordinate grid (avoids per-frame GPU radial gradient fill)
+            if (bgCache == null || bgCacheW != w || bgCacheH != h || bgCacheDark != dark) {
+                bgCacheW = w; bgCacheH = h; bgCacheDark = dark;
+                BufferedImage bg = new BufferedImage(Math.max(1, w), Math.max(1, h), BufferedImage.TYPE_INT_RGB);
+                Graphics2D bg2 = bg.createGraphics();
+                Paint bgPaint = new RadialGradientPaint(
+                    new Point2D.Double(cx, cy), (float) Math.max(w, h) * 0.65f,
+                    new float[]{0f, 0.55f, 1f},
+                    dark
+                        ? new Color[]{col("#0d1b44"), col("#070f28"), col("#040815")}
+                        : new Color[]{col("#f4f8fc"), col("#e4edf7"), col("#d5e2f0")}
+                );
+                bg2.setPaint(bgPaint);
+                bg2.fillRect(0, 0, w, h);
+                bg2.setColor(dark ? new Color(70, 110, 195, 18) : new Color(90, 120, 160, 22));
+                int step = 48;
+                for (int x = step; x < w; x += step) bg2.drawLine(x, 0, x, h);
+                for (int y = step; y < h; y += step) bg2.drawLine(0, y, w, y);
+                bg2.dispose();
+                bgCache = bg;
+            }
+            g2.drawImage(bgCache, 0, 0, null);
 
             // 3. Stars (dark mode)
             if (dark) {
