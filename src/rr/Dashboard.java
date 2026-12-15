@@ -28,8 +28,12 @@ public final class Dashboard extends JPanel {
     private ScrollPanel upcomingList;
 
     static final String[][] PIPELINE = {
-        {"notyet", "Not yet", "#9aa9b5", "Not yet"}, {"waiting", "Waiting for documents", "#c8922e", "Waiting for documents"}, {"collected", "Documents collected", "#4f8a9c", "Ready to submit"},
-        {"submitted", "Submitted to EMGS", "#7a69a8", "Submitted to EMGS"}, {"done", "Renewal done", "#4c9a6a", "Renewal done"}};
+        {"notyet", "Not yet", "#9aa9b5", "Not yet"},
+        {"collected", "Documents collected", "#4f8a9c", "Ready to submit"},
+        {"submitted", "Submitted to EMGS", "#7a69a8", "Submitted to EMGS"},
+        {"emgs_passport", "EMGS request passport", "#b87e5a", "EMGS request passport"},
+        {"emgs_hold", "On hold (EMGS issue)", "#c25a64", "On hold (EMGS issue)"},
+        {"done", "Renewal done", "#4c9a6a", "Renewal done"}};
 
     public Dashboard(App app) {
         super(new BorderLayout(0, 12));
@@ -223,7 +227,7 @@ public final class Dashboard extends JPanel {
         int archivedCount = all.size() - active.size();
         int passportsSoon = 0;
         for (Student s : active) if (Util.passportSoon(s, today)) passportsSoon++;
-        int submitted = counts.getOrDefault("submitted", 0);
+        int submitted = counts.getOrDefault("submitted_all", 0);
         set("students", active.size(), archivedCount > 0 ? archivedCount + " archived" : "in your list", false);
         set("countries", named.size(), named.isEmpty() ? "No country added yet" : "Most: " + named.get(0).label() + " (" + named.get(0).count() + ")", false);
         set("reminders", emailDue, emailDue > 0 ? "emails to send" : "none to send", true);

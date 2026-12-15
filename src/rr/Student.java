@@ -47,7 +47,7 @@ public final class Student {
         renewalStatus = status;
         switch (status) {
             case "Collected" -> setFlags(true, true, false, false);
-            case "Submitted to EMGS", "EMGS request passport", "EMGS issue" -> setFlags(true, true, true, false);
+            case "Submitted to EMGS", "EMGS request passport", "On hold (EMGS issue)", "EMGS issue" -> setFlags(true, true, true, false);
             case "Done" -> setFlags(true, true, true, true);
             default -> setFlags(false, false, false, false);
         }
@@ -84,7 +84,8 @@ public final class Student {
         s.visaExpiry = Json.str(m.get("visa_expiry")); s.passportNumber = Json.str(m.get("passport_number"));
         s.passportExpiry = Json.str(m.get("passport_expiry")); s.notes = Json.str(m.get("notes"));
         s.studyStatus = Json.str(m.get("study_status")); s.renewalStatus = Json.str(m.get("renewal_status"));
-        if (s.renewalStatus.isEmpty()) s.renewalStatus = "Waiting for documents";
+        if (s.renewalStatus.isEmpty() || "Waiting for documents".equals(s.renewalStatus)) s.renewalStatus = "Not yet";
+        else if ("EMGS issue".equals(s.renewalStatus)) s.renewalStatus = "On hold (EMGS issue)";
         s.emailSentDate = Json.str(m.get("email_sent_date"));
         s.emailSent = bool(m.get("email_sent")); s.documentsReceived = bool(m.get("documents_received"));
         s.passportReceived = bool(m.get("passport_received")); s.applicationSubmitted = bool(m.get("application_submitted"));

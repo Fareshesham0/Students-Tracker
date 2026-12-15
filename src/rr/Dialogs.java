@@ -125,7 +125,7 @@ public final class Dialogs extends DataDialogs {
             {"Country (citizenship)", dash(r.country)}, {"Student status", dash(r.studyStatus)}, {"Intake semester", dash(r.intakeSemester)}, {"Intake admission", dash(r.intakeAdmission)},
             {"Programme title", dash(r.programme)}, {"Mode", dash(r.mode)}, {"Address 1", dash(r.address1)}, {"Address 2", dash(r.address2)},
             {"City", dash(r.city)}, {"State", dash(r.state)}, {"Postcode", dash(r.postcode)}, {"Home address (combined)", dash(r.fullAddress())},
-            {"Application status", r.renewalStatus.isEmpty() ? "Waiting for documents" : r.renewalStatus}, {"Visa expiry", dash(Util.dmy(r.visaExpiry))}, {"Email reminder", due == null ? "—" : Util.fmtDMY(due)},
+            {"Application status", r.renewalStatus.isEmpty() ? "Not yet" : r.renewalStatus}, {"Visa expiry", dash(Util.dmy(r.visaExpiry))}, {"Email reminder", due == null ? "—" : Util.fmtDMY(due)},
             {"Passport number", dash(r.passportNumber)}, {"Passport expiry", dash(Util.dmy(r.passportExpiry))}, {"Email sent", !r.emailSentDate.isEmpty() ? r.emailSentDate : yn(r.emailSent)}, {"Passport returned", yn(r.passportReturned)}, {"Online payment", yn(r.onlinePayment)}};
         JPanel grid = Ui.panel(new GridLayout(0, 2, 16, 6));
         for (String[] v : vals) {

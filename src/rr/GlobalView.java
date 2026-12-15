@@ -735,11 +735,10 @@ public final class GlobalView extends JPanel {
 
         String[][] stages = {
             {"Not yet", "Not yet"},
-            {"Waiting for documents", "Waiting for documents"},
             {"Collected", "Ready to submit"},
             {"Submitted to EMGS", "Submitted to EMGS"},
-            {"EMGS request passport", "Submitted to EMGS"},
-            {"EMGS issue", "Submitted to EMGS"},
+            {"EMGS request passport", "EMGS request passport"},
+            {"On hold (EMGS issue)", "On hold (EMGS issue)"},
             {"Done", "Renewal done"}
         };
         for (String[] st : stages) {

@@ -41,7 +41,7 @@ public final class PdfExport {
         List<Student> active = new ArrayList<>();
         List<Util.CountryCount> groups, named = new ArrayList<>();
         int emailDue, submitted, passports, soon, ready;
-        int[] statusCounts = new int[5]; // matches Dashboard: Not yet, Waiting, Collected, Submitted to EMGS, Renewal done
+        int[] statusCounts = new int[6]; // Not yet, Collected, Submitted to EMGS, EMGS request passport, On hold (EMGS issue), Renewal done
         int[] studyCounts = new int[Util.STUDY_STATUSES.length];
         List<Student> archivedFinished = new ArrayList<>();
         List<int[]> months = new ArrayList<>();
@@ -68,11 +68,12 @@ public final class PdfExport {
                 if (Util.readyToStart(s, reminderMonths, today)) ready++;
                 switch (s.renewalStatus) {
                     case "Not yet" -> statusCounts[0]++;
-                    case "Waiting for documents" -> statusCounts[1]++;
-                    case "Collected" -> statusCounts[2]++;
-                    case "Submitted to EMGS", "EMGS request passport", "EMGS issue" -> statusCounts[3]++;
-                    case "Done" -> statusCounts[4]++;
-                    default -> { }
+                    case "Collected" -> statusCounts[1]++;
+                    case "Submitted to EMGS" -> statusCounts[2]++;
+                    case "EMGS request passport" -> statusCounts[3]++;
+                    case "On hold (EMGS issue)", "EMGS issue" -> statusCounts[4]++;
+                    case "Done" -> statusCounts[5]++;
+                    default -> statusCounts[0]++;
                 }
             }
             for (Student s : store.all()) {                  // study status counts everyone, archived students too
@@ -210,24 +211,24 @@ public final class PdfExport {
         }
         if (list.isEmpty()) text(g, "No students added yet.", M + 36, ry + 40, font(Font.PLAIN, 30), MUTED);
 
-        // progress (top right — exact same 5 stages & counts as Dashboard)
-        int rx = M + lw + 30, rw = W - M - rx, ph1 = 400;
+        // progress (top right — exact same 6 stages & counts as Dashboard and Global)
+        int rx = M + lw + 30, rw = W - M - rx, ph1 = 445;
         panel(g, rx, py, rw, ph1, "Application status", null);
-        Color[] sc = {GREY, AMBER, TEAL, PURPLE, GREEN};
+        Color[] sc = {GREY, TEAL, PURPLE, BROWN, RED, GREEN};
         int totalStatus = 0; for (int n : d.statusCounts) totalStatus += n;
-        int bx = rx + 36, bw = rw - 72, by = py + 88;
+        int bx = rx + 36, bw = rw - 72, by = py + 86;
         if (totalStatus > 0) {
             int x0 = bx;
             for (int i = 0; i < d.statusCounts.length; i++) {
                 int w = (int) Math.round((double) bw * d.statusCounts[i] / totalStatus);
                 if (i == d.statusCounts.length - 1) w = bx + bw - x0;
-                g.setColor(sc[i]); g.fillRect(x0, by, Math.max(0, w - 3), 32);
+                g.setColor(sc[i]); g.fillRect(x0, by, Math.max(0, w - 3), 30);
                 x0 += w;
             }
-        } else { g.setColor(LINE); g.fillRect(bx, by, bw, 32); }
-        String[] names = {"Not yet", "Waiting for documents", "Documents collected", "Submitted to EMGS", "Renewal done"};
+        } else { g.setColor(LINE); g.fillRect(bx, by, bw, 30); }
+        String[] names = {"Not yet", "Documents collected", "Submitted to EMGS", "EMGS request passport", "On hold (EMGS issue)", "Renewal done"};
         for (int i = 0; i < names.length; i++) {
-            int y = by + 84 + i * 48;
+            int y = by + 80 + i * 50;
             g.setColor(sc[i]); g.fillOval(bx, y - 20, 22, 22);
             text(g, names[i], bx + 40, y, font(Font.PLAIN, 28), INK);
             textRight(g, "" + d.statusCounts[i], bx + bw, y, font(Font.BOLD, 28), INK);

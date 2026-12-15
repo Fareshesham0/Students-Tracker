@@ -38,7 +38,7 @@ public final class App {
 
     public static final String[] FILTERS;
     static {
-        List<String> f = new ArrayList<>(List.of("Today", "All students", "In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted", "Reminders due", "Upcoming reminders", "Not yet", "Waiting for documents", "Submitted to EMGS", "Renewal done", "Passport not returned", "Missing documents", "Ready to submit", "Waiting for passport return", "Passport expiring (6 months)", "Visa expiring (30 days)", "Archived students"));
+        List<String> f = new ArrayList<>(List.of("Today", "All students", "In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted", "Reminders due", "Upcoming reminders", "Not yet", "Ready to submit", "Submitted to EMGS", "EMGS request passport", "On hold (EMGS issue)", "Renewal done", "Passport not returned", "Missing documents", "Waiting for passport return", "Passport expiring (6 months)", "Visa expiring (30 days)", "Archived students"));
         for (String m : Util.MONTHS) f.add(m + " renewals");
         FILTERS = f.toArray(new String[0]);
     }
@@ -224,7 +224,7 @@ public final class App {
         editQuick.setToolTipText("Choose which filters appear here");
         quickGroup.add(editQuick);
         JPanel glanceRow = Ui.panel(new GridLayout(1, 6, 14, 0));
-        String[][] gl = {{"reminders", "Due"}, {"missing", "Need docs"}, {"waiting", "Waiting"}, {"collected", "Collected"}, {"submitted", "Submitted"}, {"done", "Done"}};
+        String[][] gl = {{"reminders", "Due"}, {"collected", "Collected"}, {"submitted", "Submitted"}, {"emgs_passport", "EMGS pass."}, {"emgs_hold", "On hold"}, {"done", "Done"}};
         for (String[] g : gl) {
             JPanel cell = Ui.vbox();
             JLabel v = Ui.label("0", Font.BOLD, 16f, c("#243746"));
@@ -444,8 +444,9 @@ public final class App {
             case "Reminders due" -> emailDue;
             case "Upcoming reminders" -> !s.emailSent && !Util.finished(s) && !Util.complete(s) && due != null && due.isAfter(today);
             case "Not yet" -> s.renewalStatus.equals("Not yet");
-            case "Waiting for documents" -> s.renewalStatus.equals("Waiting for documents");
             case "Submitted to EMGS" -> Util.isSubmitted(s.renewalStatus);
+            case "EMGS request passport" -> "EMGS request passport".equals(s.renewalStatus);
+            case "On hold (EMGS issue)" -> "On hold (EMGS issue)".equals(s.renewalStatus);
             case "Renewal done" -> "Done".equals(s.renewalStatus);
             case "Passport expiring (6 months)" -> Util.passportSoon(s, today);
             case "Visa expiring (30 days)" -> Util.visaSoon(s, today);
@@ -506,20 +507,27 @@ public final class App {
             }
         }
         // counts
-        int emailDue = 0, emailSent = 0, missing = 0, notYet = 0, waiting = 0, collected = 0, submitted = 0, done = 0;
+        int emailDue = 0, emailSent = 0, missing = 0, notYet = 0, collected = 0, submittedOnly = 0, emgsPassport = 0, emgsHold = 0, submittedAll = 0, done = 0;
         for (Student s : all) {
             if (s.archived) continue;
             if (Util.emailDue(s, months, today)) emailDue++;
             if (s.emailSent) emailSent++;
             if (Util.hasMissingDocuments(s)) missing++;
             switch (s.renewalStatus) {
-                case "Not yet" -> notYet++; case "Waiting for documents" -> waiting++; case "Collected" -> collected++;
-                case "Submitted to EMGS", "EMGS request passport", "EMGS issue" -> submitted++; case "Done" -> done++; default -> { }
+                case "Not yet" -> notYet++;
+                case "Collected" -> collected++;
+                case "Submitted to EMGS" -> { submittedOnly++; submittedAll++; }
+                case "EMGS request passport" -> { emgsPassport++; submittedAll++; }
+                case "On hold (EMGS issue)", "EMGS issue" -> { emgsHold++; submittedAll++; }
+                case "Done" -> done++;
+                default -> { }
             }
         }
         Map<String, Integer> counts = new LinkedHashMap<>();
-        counts.put("notyet", notYet); counts.put("reminders", emailDue); counts.put("missing", missing); counts.put("waiting", waiting);
-        counts.put("collected", collected); counts.put("submitted", submitted); counts.put("done", done);
+        counts.put("notyet", notYet); counts.put("reminders", emailDue); counts.put("missing", missing);
+        counts.put("collected", collected); counts.put("submitted", submittedOnly);
+        counts.put("emgs_passport", emgsPassport); counts.put("emgs_hold", emgsHold);
+        counts.put("submitted_all", submittedAll); counts.put("done", done);
         for (Map.Entry<String, Integer> e : counts.entrySet()) { JLabel gl = glance.get(e.getKey()); if (gl != null) gl.setText(String.valueOf(e.getValue())); }
         if (globalView != null) globalView.update(all);
         dashboard.update(all, counts, emailDue);
@@ -1258,7 +1266,7 @@ public final class App {
                 case "passport": return s.passportNumber;
                 case "passport_expiry": return Util.passportSoon(s, today) ? "▲ " + Util.dmy(s.passportExpiry) : Util.dmy(s.passportExpiry);
                 case "passport_returned": return s.passportReturned ? "Yes" : "No";
-                case "documents": return s.renewalStatus.isEmpty() ? "Waiting for documents" : s.renewalStatus;
+                case "documents": return s.renewalStatus.isEmpty() ? "Not yet" : s.renewalStatus;
                 case "complete": return Util.missingDocuments(s).isEmpty() ? "Yes" : "No";
                 case "online_payment": return s.onlinePayment ? "Yes" : "No";
                 default: return "";

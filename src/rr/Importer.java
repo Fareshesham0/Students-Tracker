@@ -154,11 +154,11 @@ public final class Importer {
             } else if (field.equals("renewal_status")) {
                 s.renewalStatus = switch (raw.toLowerCase(Locale.ROOT)) {
                     case "not yet", "not due", "not due yet" -> "Not yet";
-                    case "waiting for documents", "waiting for docs" -> "Waiting for documents";
+                    case "waiting for documents", "waiting for docs" -> "Not yet";
                     case "collected", "documents collected" -> "Collected";
                     case "submitted to emgs", "submitted" -> "Submitted to EMGS";
                     case "emgs request passport", "emgs requested passport", "request passport" -> "EMGS request passport";
-                    case "emgs issue", "emgs issued", "emgs issued visa" -> "EMGS issue";
+                    case "emgs issue", "emgs issued", "emgs issued visa", "on hold (emgs issue)", "on hold" -> "On hold (EMGS issue)";
                     case "done", "renewal complete", "complete" -> "Done";
                     default -> "";
                 };

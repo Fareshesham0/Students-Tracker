@@ -40,7 +40,7 @@ public final class Util {
             default -> "";
         };
     }
-    public static final String[] RENEWAL_STATUSES = {"Not yet", "Waiting for documents", "Collected", "Submitted to EMGS", "EMGS request passport", "EMGS issue", "Done"};
+    public static final String[] RENEWAL_STATUSES = {"Not yet", "Collected", "Submitted to EMGS", "EMGS request passport", "On hold (EMGS issue)", "Done"};
     public static final int PASSPORT_WARNING_DAYS = 183;
     public static final Locale EN = Locale.ENGLISH;
     private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("dd MMM yyyy", EN);
@@ -117,7 +117,8 @@ public final class Util {
 
     /** True for any post-submission EMGS stage. */
     public static boolean isSubmitted(String status) {
-        return "Submitted to EMGS".equals(status) || "EMGS request passport".equals(status) || "EMGS issue".equals(status);
+        return "Submitted to EMGS".equals(status) || "EMGS request passport".equals(status)
+            || "On hold (EMGS issue)".equals(status) || "EMGS issue".equals(status);
     }
 
     public static boolean hasMissingDocuments(Student s) {
