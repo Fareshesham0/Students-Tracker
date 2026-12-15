@@ -685,7 +685,7 @@ public final class GlobalView extends JPanel {
 
         grid.add(statCard("Emails due", cardEmailsVal, cardEmailsSub, COL_WARN, () -> app.showList("Today", selectedRawCountryOrNull(), null)));
         grid.add(statCard("Visa ≤ 30 days", cardVisaVal, cardVisaSub, COL_CRIT, () -> app.showList("Visa expiring (30 days)", selectedRawCountryOrNull(), null)));
-        grid.add(statCard("Missing docs", cardDocsVal, cardDocsSub, COL_WARN, () -> app.showList("Missing documents", selectedRawCountryOrNull(), null)));
+        grid.add(statCard("Submitted to EMGS", cardDocsVal, cardDocsSub, COL_DONE, () -> app.showList("Submitted to EMGS", selectedRawCountryOrNull(), null)));
         grid.add(statCard("Passport ≤ 6 mo", cardPassVal, cardPassSub, COL_OK, () -> app.showList("Passport expiring (6 months)", selectedRawCountryOrNull(), null)));
         col.add(grid);
         col.add(Ui.gap(14));
@@ -954,7 +954,7 @@ public final class GlobalView extends JPanel {
         else urgentCard.setVisible(showUrgent);
         }
 
-        int emailsDue = 0, readyStart = 0, visaSoon = 0, visaExpired = 0, missingDocs = 0, passSoon = 0, stillStudying = 0;
+        int emailsDue = 0, readyStart = 0, visaSoon = 0, visaExpired = 0, submittedEmgs = 0, passSoon = 0, stillStudying = 0;
         Map<String, Integer> stageCounts = new LinkedHashMap<>();
         for (String st : Util.RENEWAL_STATUSES) stageCounts.put(st, 0);
 
@@ -967,7 +967,7 @@ public final class GlobalView extends JPanel {
                 LocalDate vd = Util.asDate(s.visaExpiry);
                 if (vd != null && vd.isBefore(today)) visaExpired++;
             }
-            if (Util.hasMissingDocuments(s)) missingDocs++;
+            if (!fin && Util.isSubmitted(s.renewalStatus)) submittedEmgs++;
             if (Util.passportSoon(s, today)) passSoon++;
             if (!fin) {
                 stillStudying++;
@@ -980,8 +980,8 @@ public final class GlobalView extends JPanel {
         cardEmailsSub.setText(readyStart + " ready to start");
         cardVisaVal.setText(String.valueOf(visaSoon));
         cardVisaSub.setText(visaExpired > 0 ? visaExpired + " already expired" : "within 30 days");
-        cardDocsVal.setText(String.valueOf(missingDocs));
-        cardDocsSub.setText(missingDocs > 0 ? "chase students" : "none missing");
+        cardDocsVal.setText(String.valueOf(submittedEmgs));
+        cardDocsSub.setText(submittedEmgs > 0 ? "with EMGS" : "none submitted");
         cardPassVal.setText(String.valueOf(passSoon));
         cardPassSub.setText(passSoon > 0 ? "remind to renew" : "none soon");
 

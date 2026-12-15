@@ -113,7 +113,7 @@ public final class Dashboard extends JPanel {
         JPanel row = Ui.panel(new GridLayout(1, 5, 12, 0));
         Object[][] specs = {
             {"students", "Students", PRIMARY, "All students"}, {"countries", "Countries", GREEN, null}, {"reminders", "Emails due", AMBER, "due"},
-            {"missing", "Need docs", RED, "Missing documents"}, {"passports", "Passports", BROWN, "Passport expiring (6 months)"}};
+            {"submitted", "Submitted to EMGS", PURPLE, "Submitted to EMGS"}, {"passports", "Passports", BROWN, "Passport expiring (6 months)"}};
         for (Object[] sp : specs) {
             Ui.Card card = new Ui.Card((Color) sp[2]);
             JLabel value = Ui.label("0", Font.BOLD, 28f, TEXT), sub = Ui.label(" ", Font.PLAIN, 12f, MUTED);
@@ -223,11 +223,11 @@ public final class Dashboard extends JPanel {
         int archivedCount = all.size() - active.size();
         int passportsSoon = 0;
         for (Student s : active) if (Util.passportSoon(s, today)) passportsSoon++;
-        int missing = counts.get("missing");
+        int submitted = counts.getOrDefault("submitted", 0);
         set("students", active.size(), archivedCount > 0 ? archivedCount + " archived" : "in your list", false);
         set("countries", named.size(), named.isEmpty() ? "No country added yet" : "Most: " + named.get(0).label() + " (" + named.get(0).count() + ")", false);
         set("reminders", emailDue, emailDue > 0 ? "emails to send" : "none to send", true);
-        set("missing", missing, missing > 0 ? "to chase" : "none missing", true);
+        set("submitted", submitted, submitted > 0 ? "with EMGS" : "none submitted", false);
         set("passports", passportsSoon, passportsSoon > 0 ? "in 6 months" : "none soon", true);
         String uni = app.store.uniName();
         subtitle.setText(Util.fmtLong(today) + "  ·  " + (uni.isEmpty() ? "a quick look at your students and renewals" : uni));
