@@ -654,11 +654,21 @@ public final class GlobalView extends JPanel {
     }
 
     private JComponent buildRightHud() {
-        JPanel col = new TransparentPanel();
-        rightHudPanel = col;
+        JPanel wrap = new TransparentPanel(new BorderLayout());
+        rightHudPanel = wrap;
+        wrap.setPreferredSize(new Dimension(Theme.px(290), 100));
+
+        JPanel col = new JPanel() {
+            @Override public Dimension getPreferredSize() {
+                Dimension d = super.getPreferredSize();
+                Container p = getParent();
+                int pw = (p != null && p.getWidth() > 0) ? p.getWidth() : Theme.px(290);
+                return new Dimension(pw, d.height);
+            }
+        };
+        col.setOpaque(false);
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
-        col.setPreferredSize(new Dimension(Theme.px(290), 100));
-        col.setBorder(BorderFactory.createEmptyBorder(Theme.px(12), Theme.px(10), 0, 0));
+        col.setBorder(BorderFactory.createEmptyBorder(Theme.px(12), Theme.px(10), Theme.px(8), Theme.px(6)));
 
         rightHeadingLabel = leftLabel("TODAY AT A GLANCE", Font.BOLD, 11f, hudMuted());
         col.add(rightHeadingLabel);
@@ -666,7 +676,7 @@ public final class GlobalView extends JPanel {
 
         JPanel grid = new TransparentPanel(new GridLayout(2, 2, Theme.px(8), Theme.px(8)));
         grid.setAlignmentX(Component.LEFT_ALIGNMENT);
-        grid.setMaximumSize(new Dimension(Theme.px(290), Theme.px(178)));
+        grid.setMaximumSize(new Dimension(Integer.MAX_VALUE, Theme.px(178)));
 
         cardEmailsVal = new JLabel("0"); cardEmailsSub = new JLabel(" ");
         cardVisaVal = new JLabel("0");   cardVisaSub = new JLabel(" ");
@@ -675,31 +685,31 @@ public final class GlobalView extends JPanel {
 
         grid.add(statCard("Emails due", cardEmailsVal, cardEmailsSub, COL_WARN, () -> app.showList("Today", selectedRawCountryOrNull(), null)));
         grid.add(statCard("Visa ≤ 30 days", cardVisaVal, cardVisaSub, COL_CRIT, () -> app.showList("Visa expiring (30 days)", selectedRawCountryOrNull(), null)));
-        grid.add(statCard("Missing documents", cardDocsVal, cardDocsSub, COL_WARN, () -> app.showList("Missing documents", selectedRawCountryOrNull(), null)));
+        grid.add(statCard("Missing docs", cardDocsVal, cardDocsSub, COL_WARN, () -> app.showList("Missing documents", selectedRawCountryOrNull(), null)));
         grid.add(statCard("Passport ≤ 6 mo", cardPassVal, cardPassSub, COL_OK, () -> app.showList("Passport expiring (6 months)", selectedRawCountryOrNull(), null)));
         col.add(grid);
-        col.add(Ui.gap(16));
+        col.add(Ui.gap(14));
 
-        JPanel mh = new TransparentPanel(new BorderLayout());
+        JPanel mh = new TransparentPanel(new BorderLayout(4, 0));
         mh.setAlignmentX(Component.LEFT_ALIGNMENT);
-        mh.setMaximumSize(new Dimension(Theme.px(290), Theme.px(22)));
-        mh.add(leftLabel("Visa expiries", Font.BOLD, 13f, hudText()), BorderLayout.WEST);
-        mh.add(leftLabel("next 12 months", Font.PLAIN, 11.5f, hudMuted()), BorderLayout.EAST);
+        mh.setMaximumSize(new Dimension(Integer.MAX_VALUE, Theme.px(22)));
+        mh.add(leftLabel("Visa expiries", Font.BOLD, 12.5f, hudText()), BorderLayout.WEST);
+        mh.add(leftLabel("next 12 mo", Font.PLAIN, 11f, hudMuted()), BorderLayout.EAST);
         col.add(mh);
         col.add(Ui.gap(6));
 
         miniMonthChart = new MiniMonthChart();
         miniMonthChart.setAlignmentX(Component.LEFT_ALIGNMENT);
-        miniMonthChart.setPreferredSize(new Dimension(Theme.px(280), Theme.px(88)));
-        miniMonthChart.setMaximumSize(new Dimension(Theme.px(290), Theme.px(92)));
+        miniMonthChart.setPreferredSize(new Dimension(Theme.px(220), Theme.px(84)));
+        miniMonthChart.setMaximumSize(new Dimension(Integer.MAX_VALUE, Theme.px(88)));
         col.add(miniMonthChart);
-        col.add(Ui.gap(14));
+        col.add(Ui.gap(12));
 
-        JPanel sh = new TransparentPanel(new BorderLayout());
+        JPanel sh = new TransparentPanel(new BorderLayout(4, 0));
         sh.setAlignmentX(Component.LEFT_ALIGNMENT);
-        sh.setMaximumSize(new Dimension(Theme.px(290), Theme.px(22)));
-        sh.add(leftLabel("Application status", Font.BOLD, 13f, hudText()), BorderLayout.WEST);
-        stageSummaryLabel = leftLabel(" ", Font.PLAIN, 11.5f, hudMuted());
+        sh.setMaximumSize(new Dimension(Integer.MAX_VALUE, Theme.px(22)));
+        sh.add(leftLabel("Application status", Font.BOLD, 12.5f, hudText()), BorderLayout.WEST);
+        stageSummaryLabel = leftLabel(" ", Font.PLAIN, 11f, hudMuted());
         sh.add(stageSummaryLabel, BorderLayout.EAST);
         col.add(sh);
         col.add(Ui.gap(6));
@@ -720,7 +730,16 @@ public final class GlobalView extends JPanel {
             col.add(Ui.gap(2));
         }
         col.add(Box.createVerticalGlue());
-        return col;
+
+        JScrollPane rightScroll = new JScrollPane(col);
+        rightScroll.setBorder(null);
+        rightScroll.setOpaque(false);
+        rightScroll.getViewport().setOpaque(false);
+        rightScroll.getVerticalScrollBar().setUnitIncrement(18);
+        rightScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        rightScroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+        wrap.add(rightScroll, BorderLayout.CENTER);
+        return wrap;
     }
 
     private JPanel statCard(String title, JLabel val, JLabel sub, Color accent, Runnable onClick) {
@@ -1247,14 +1266,14 @@ public final class GlobalView extends JPanel {
         private final JLabel countLbl;
         private int count = 0, max = 1;
         StageRow(String label, String filterTarget) {
-            super(new BorderLayout(8, 0));
+            super(new BorderLayout(6, 0));
             setOpaque(false);
             setAlignmentX(Component.LEFT_ALIGNMENT);
-            setMaximumSize(new Dimension(Theme.px(290), Theme.px(21)));
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, Theme.px(21)));
             JLabel name = new JLabel(label);
-            name.setFont(font(Font.PLAIN, 11.5f));
+            name.setFont(font(Font.PLAIN, 11f));
             name.setForeground(hudMuted());
-            name.setPreferredSize(new Dimension(Theme.px(122), Theme.px(18)));
+            name.setPreferredSize(new Dimension(Theme.px(110), Theme.px(18)));
 
             JComponent bar = new JComponent() {
                 @Override protected void paintComponent(Graphics g) {
@@ -1273,9 +1292,9 @@ public final class GlobalView extends JPanel {
             };
 
             countLbl = new JLabel("0", SwingConstants.RIGHT);
-            countLbl.setFont(font(Font.BOLD, 11.5f));
+            countLbl.setFont(font(Font.BOLD, 11f));
             countLbl.setForeground(hudText());
-            countLbl.setPreferredSize(new Dimension(Theme.px(28), Theme.px(18)));
+            countLbl.setPreferredSize(new Dimension(Theme.px(32), Theme.px(18)));
 
             add(name, BorderLayout.WEST);
             add(bar, BorderLayout.CENTER);
@@ -1333,16 +1352,16 @@ public final class GlobalView extends JPanel {
             int n = data.size();
             int max = 1;
             for (int[] mm : data) if (mm[2] > max) max = mm[2];
-            int slot = Math.max(16, w / n);
-            int barW = Math.max(8, slot - 7);
+            double slot = (double) w / n;
+            int barW = Math.max(6, (int) Math.round(slot) - 6);
             int topPad = 14, botPad = 18;
             int avail = Math.max(14, h - topPad - botPad);
 
-            g2.setFont(font(Font.PLAIN, 9.5f));
+            g2.setFont(font(Font.PLAIN, slot < 20 ? 8.5f : 9.5f));
             FontMetrics fm = g2.getFontMetrics();
             for (int i = 0; i < n; i++) {
                 int cnt = data.get(i)[2];
-                int cx = i * slot + slot / 2;
+                int cx = (int) Math.round((i + 0.5) * slot);
                 int bh = cnt == 0 ? 3 : Math.max(6, (int) Math.round(avail * (double) cnt / max));
                 int bx = cx - barW / 2;
                 int by = topPad + avail - bh;
@@ -1938,8 +1957,10 @@ public final class GlobalView extends JPanel {
 
         /** 2D Flat World Map mode (toggled via the 2D Map / 3D Globe button). */
         private void paintFlatMap(Graphics2D g2, int w, int h) {
-            double availW = Math.max(360, w - Theme.px(610));
-            double availH = Math.max(200, h - Theme.px(210));
+            int leftW = leftCardHost != null && leftCardHost.getWidth() > 0 ? leftCardHost.getWidth() : Theme.px(295);
+            int rightW = rightHudPanel != null && rightHudPanel.getWidth() > 0 ? rightHudPanel.getWidth() : Theme.px(290);
+            double availW = Math.max(220, w - leftW - rightW - Theme.px(64));
+            double availH = Math.max(180, h - Theme.px(210));
             double mapW = Math.min(availW, availH * 2.0) * zoomFactor;
             double mapH = mapW * 0.5;
             double mx = (w - mapW) * 0.5 + flatPanX;
