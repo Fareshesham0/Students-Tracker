@@ -1432,6 +1432,9 @@ public final class GlobalView extends JPanel {
 
         private boolean flatMode = false;
         private double flatPanX = 0, flatPanY = 0;
+        private BufferedImage flatCache;
+        private int flatCacheW = -1, flatCacheH = -1;
+        private boolean flatCacheDark = false;
 
         private List<CountryAgg> countries = List.of();
         private final List<PillHit> pillHits = new ArrayList<>();
@@ -1491,7 +1494,14 @@ public final class GlobalView extends JPanel {
                         velLat = 0; velLng = 0;
                     }
                 }
-                @Override public void mouseReleased(MouseEvent e) { dragging = false; }
+                @Override public void mouseReleased(MouseEvent e) {
+                    dragging = false;
+                    if (!flatMode && (Math.abs(velLng) > 0.0004 || Math.abs(velLat) > 0.0004)) {
+                        ensureTimer();
+                    } else {
+                        repaint(); // snap to full HD after drag
+                    }
+                }
                 @Override public void mouseClicked(MouseEvent e) {
                     PillHit hit = findPill(e.getX(), e.getY());
                     if (hit != null) {
@@ -1547,8 +1557,11 @@ public final class GlobalView extends JPanel {
                 repaint();
             });
 
-            timer = new javax.swing.Timer(45, e -> tick());
-            timer.start();
+            timer = new javax.swing.Timer(35, e -> tick());
+        }
+
+        private void ensureTimer() {
+            if (!timer.isRunning()) timer.start();
         }
 
         boolean isFlatMode() { return flatMode; }
@@ -1587,10 +1600,15 @@ public final class GlobalView extends JPanel {
             flyProgress = 0.0;
             flying = true;
             velLat = 0; velLng = 0;
+            ensureTimer();
         }
 
         void clearFocus() {
             focusedCode = null;
+            if (flatMode) {
+                repaint();
+                return;
+            }
             flyStartLat = camLat;
             flyStartLng = camLng;
             flyStartZoom = zoomFactor;
@@ -1599,11 +1617,15 @@ public final class GlobalView extends JPanel {
             flyTargetZoom = 1.0;
             flyProgress = 0.0;
             flying = true;
+            ensureTimer();
         }
 
         void setAnimating(boolean on) {
-            if (on) { if (!timer.isRunning()) timer.start(); }
-            else { if (timer.isRunning()) timer.stop(); }
+            if (!on) {
+                if (timer.isRunning()) timer.stop();
+            } else if (flying || Math.abs(velLng) > 0.0004 || Math.abs(velLat) > 0.0004) {
+                ensureTimer();
+            }
         }
 
         void stopTimer() { timer.stop(); }
@@ -1614,10 +1636,8 @@ public final class GlobalView extends JPanel {
         }
 
         private void tick() {
-            boolean fast = dragging || flying || Math.abs(velLng) > 0.0005 || Math.abs(velLat) > 0.0005;
-            int desiredDelay = fast ? 35 : 120;
-            if (timer.getDelay() != desiredDelay) timer.setDelay(desiredDelay);
-            animTime += desiredDelay / 1000.0;
+            animTime += 0.035;
+            boolean stillMoving = false;
             if (flying) {
                 flyProgress = Math.min(1.0, flyProgress + 0.055);
                 double k = 1.0 - Math.pow(1.0 - flyProgress, 3.0); // cubic ease-out
@@ -1625,20 +1645,22 @@ public final class GlobalView extends JPanel {
                 camLng = flyStartLng + (flyTargetLng - flyStartLng) * k;
                 zoomFactor = flyStartZoom + (flyTargetZoom - flyStartZoom) * k;
                 if (flyProgress >= 1.0) flying = false;
+                else stillMoving = true;
             } else if (!dragging) {
-                if (Math.abs(velLng) > 0.0002 || Math.abs(velLat) > 0.0002) {
+                if (Math.abs(velLng) > 0.0004 || Math.abs(velLat) > 0.0004) {
                     camLng += velLng;
                     camLat = clamp(camLat + velLat, Math.toRadians(-68), Math.toRadians(68));
-                    velLng *= 0.90;
-                    velLat *= 0.90;
-                } else if (hoveredPill == null && focusedCode == null) {
-                    camLng += 0.0040;
+                    velLng *= 0.88;
+                    velLat *= 0.88;
+                    stillMoving = Math.abs(velLng) > 0.0004 || Math.abs(velLat) > 0.0004;
+                    if (!stillMoving) { velLng = 0; velLat = 0; }
                 }
             }
             if (!flying) {
                 if (camLng > Math.PI) camLng -= Math.PI * 2;
                 if (camLng < -Math.PI) camLng += Math.PI * 2;
             }
+            if (!stillMoving) timer.stop(); // 0% CPU & GPU when settled
             repaint();
         }
 
@@ -1974,6 +1996,47 @@ public final class GlobalView extends JPanel {
             g2.dispose();
         }
 
+        private BufferedImage getFlatMapCache(int mw, int mh) {
+            if (flatCache != null && flatCacheW == mw && flatCacheH == mh && flatCacheDark == dark) {
+                return flatCache;
+            }
+            flatCacheW = mw;
+            flatCacheH = mh;
+            flatCacheDark = dark;
+            BufferedImage img = new BufferedImage(mw, mh, BufferedImage.TYPE_INT_RGB);
+            Graphics2D mg = img.createGraphics();
+            mg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            mg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            if (TEX_IMG != null) {
+                mg.drawImage(TEX_IMG, 0, 0, mw, mh, null);
+                mg.setColor(dark ? new Color(6, 14, 34, 72) : new Color(255, 255, 255, 28));
+                mg.fillRect(0, 0, mw, mh);
+            } else {
+                mg.setColor(dark ? col("#0c1d3e") : col("#cfe0f2"));
+                mg.fillRect(0, 0, mw, mh);
+            }
+            if (BORDER_LATLNG != null) {
+                mg.setColor(dark ? new Color(165, 210, 255, 85) : new Color(25, 55, 95, 78));
+                mg.setStroke(new BasicStroke(0.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                Path2D.Double bp = new Path2D.Double();
+                for (float[] ll : BORDER_LATLNG) {
+                    boolean open = false;
+                    double prevX = 0;
+                    for (int i = 0; i < ll.length; i += 2) {
+                        double px = ((ll[i + 1] + 180.0) / 360.0) * mw;
+                        double py = ((90.0 - ll[i]) / 180.0) * mh;
+                        if (!open || Math.abs(px - prevX) > mw * 0.4) { bp.moveTo(px, py); open = true; }
+                        else bp.lineTo(px, py);
+                        prevX = px;
+                    }
+                }
+                mg.draw(bp);
+            }
+            mg.dispose();
+            flatCache = img;
+            return flatCache;
+        }
+
         /** 2D Flat World Map mode (toggled via the 2D Map / 3D Globe button). */
         private void paintFlatMap(Graphics2D g2, int w, int h) {
             int leftW = (leftCardHost != null && leftCardHost.isVisible() && leftCardHost.getWidth() > 0) ? leftCardHost.getWidth() : 0;
@@ -1989,35 +2052,9 @@ public final class GlobalView extends JPanel {
             RoundRectangle2D frameRect = new RoundRectangle2D.Double(mx, my, mapW, mapH, 18, 18);
             g2.setClip(frameRect);
 
-            if (TEX_IMG != null) {
-                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-                g2.drawImage(TEX_IMG, (int) Math.round(mx), (int) Math.round(my), (int) Math.round(mapW), (int) Math.round(mapH), null);
-                // Subtle dark/light atmospheric tint so arcs and pills pop cleanly
-                g2.setColor(dark ? new Color(6, 14, 34, 72) : new Color(255, 255, 255, 28));
-                g2.fill(frameRect);
-            } else {
-                g2.setColor(dark ? col("#0c1d3e") : col("#cfe0f2"));
-                g2.fill(frameRect);
-            }
-
-            // Crisp vector country borders on the 2D flat map
-            if (BORDER_LATLNG != null) {
-                g2.setColor(dark ? new Color(165, 210, 255, 85) : new Color(25, 55, 95, 78));
-                g2.setStroke(new BasicStroke(0.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                Path2D.Double bp = new Path2D.Double();
-                for (float[] ll : BORDER_LATLNG) {
-                    boolean open = false;
-                    double prevX = 0;
-                    for (int i = 0; i < ll.length; i += 2) {
-                        double px = mx + ((ll[i + 1] + 180.0) / 360.0) * mapW;
-                        double py = my + ((90.0 - ll[i]) / 180.0) * mapH;
-                        if (!open || Math.abs(px - prevX) > mapW * 0.4) { bp.moveTo(px, py); open = true; }
-                        else bp.lineTo(px, py);
-                        prevX = px;
-                    }
-                }
-                g2.draw(bp);
-            }
+            int imw = Math.max(160, (int) Math.round(mapW));
+            int imh = Math.max(80, (int) Math.round(mapH));
+            g2.drawImage(getFlatMapCache(imw, imh), (int) Math.round(mx), (int) Math.round(my), null);
 
             // Animated quadratic arcs to configured University Hub
             double hubLat = app.store.uniLat(), hubLng = app.store.uniLng();
