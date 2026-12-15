@@ -34,7 +34,8 @@ public final class GlobalView extends JPanel {
     private JPanel topBarPanel, topLeftWrap, topRightWrap, topTitleCenter, topSearchWrap;
     private JPanel topLeftControls, topRightControls;
     private boolean topStacked = false;
-    private JButton mapModeBtn, presentBtn, exitPresentBtn;
+    private JButton mapModeBtn, panelsBtn, presentBtn, exitPresentBtn;
+    private boolean panelsHidden = false;
     private boolean presentationMode = false;
     private javax.swing.Timer presentTimer;
     private int presentIdx = -1;
@@ -181,11 +182,24 @@ public final class GlobalView extends JPanel {
         if (availCenter >= Theme.px(220)) {
             int urgentW = Math.min(Theme.px(360), availCenter);
             urgentCard.setPreferredSize(new Dimension(urgentW, Theme.px(142)));
-            urgentCard.setVisible(!urgentDismissed && selectedCountryCode == null && urgentCard.getClientProperty("hasDue") == Boolean.TRUE);
+            urgentCard.setVisible(!panelsHidden && !urgentDismissed && selectedCountryCode == null && urgentCard.getClientProperty("hasDue") == Boolean.TRUE);
         } else {
             urgentCard.setVisible(false);
         }
         revalidate();
+    }
+
+    private void setPanelsHidden(boolean hide) {
+        panelsHidden = hide;
+        if (panelsBtn != null) panelsBtn.setText(hide ? "Show panels" : "Hide panels");
+        if (leftCardHost != null) leftCardHost.setVisible(!hide || selectedCountryCode != null);
+        if (rightHudPanel != null) rightHudPanel.setVisible(!hide);
+        if (urgentCard != null) {
+            if (hide) urgentCard.setVisible(false);
+            else adaptLayoutToWidth(getWidth());
+        }
+        revalidate();
+        repaint();
     }
 
     public void dispose() {
@@ -219,6 +233,7 @@ public final class GlobalView extends JPanel {
         selectedCountryCode = agg.geo.code();
         drawerUrgencyFilter = -1;
         globe.focusOn(agg.geo.code(), agg.geo.lat(), agg.geo.lng(), 1.38);
+        if (leftCardHost != null) leftCardHost.setVisible(true);
         leftCards.show(leftCardHost, "country");
         urgentCard.setVisible(false);
         refreshScopedPanels();
@@ -230,6 +245,7 @@ public final class GlobalView extends JPanel {
         drawerUrgencyFilter = -1;
         globe.clearFocus();
         leftCards.show(leftCardHost, "overview");
+        if (leftCardHost != null) leftCardHost.setVisible(!panelsHidden);
         refreshScopedPanels();
     }
 
@@ -299,11 +315,14 @@ public final class GlobalView extends JPanel {
             mapModeBtn.setText(flat ? "3D Globe" : "2D Map");
         }));
         mapModeBtn.setToolTipText("Switch between 3D Globe and 2D Flat World Map");
+        panelsBtn = styleHudButton(Ui.button("Hide panels", () -> setPanelsHidden(!panelsHidden)));
+        panelsBtn.setToolTipText("Hide or show the side stat panels for a cleaner globe view");
         presentBtn = styleHudButton(Ui.button("Present", () -> setPresentationMode(true)));
         presentBtn.setToolTipText("Start presentation showcase mode (F11 / Esc to exit)");
         JButton uniBtn = styleHudButton(Ui.button("University", () -> Dialogs.universitySettings(app)));
         uniBtn.setToolTipText("Customize university name, campus city, coordinates, and logo");
         topLeftControls.add(mapModeBtn);
+        topLeftControls.add(panelsBtn);
         topLeftControls.add(presentBtn);
         topLeftControls.add(uniBtn);
         topLeftWrap.add(topLeftControls);
@@ -732,7 +751,8 @@ public final class GlobalView extends JPanel {
         col.add(Box.createVerticalGlue());
 
         JScrollPane rightScroll = new JScrollPane(col);
-        rightScroll.setBorder(null);
+        rightScroll.setBorder(BorderFactory.createEmptyBorder());
+        rightScroll.setViewportBorder(null);
         rightScroll.setOpaque(false);
         rightScroll.getViewport().setOpaque(false);
         rightScroll.getVerticalScrollBar().setUnitIncrement(18);
@@ -948,10 +968,10 @@ public final class GlobalView extends JPanel {
                     anyDue = true; break;
                 }
             }
-            boolean showUrgent = !urgentDismissed && anyDue;
-        urgentCard.putClientProperty("hasDue", anyDue);
-        if (getWidth() > 0) adaptLayoutToWidth(getWidth());
-        else urgentCard.setVisible(showUrgent);
+            boolean showUrgent = !panelsHidden && !urgentDismissed && anyDue;
+            urgentCard.putClientProperty("hasDue", anyDue);
+            if (getWidth() > 0) adaptLayoutToWidth(getWidth());
+            else urgentCard.setVisible(showUrgent);
         }
 
         int emailsDue = 0, readyStart = 0, visaSoon = 0, visaExpired = 0, submittedEmgs = 0, passSoon = 0, stillStudying = 0;
@@ -1957,8 +1977,8 @@ public final class GlobalView extends JPanel {
 
         /** 2D Flat World Map mode (toggled via the 2D Map / 3D Globe button). */
         private void paintFlatMap(Graphics2D g2, int w, int h) {
-            int leftW = leftCardHost != null && leftCardHost.getWidth() > 0 ? leftCardHost.getWidth() : Theme.px(295);
-            int rightW = rightHudPanel != null && rightHudPanel.getWidth() > 0 ? rightHudPanel.getWidth() : Theme.px(290);
+            int leftW = (leftCardHost != null && leftCardHost.isVisible() && leftCardHost.getWidth() > 0) ? leftCardHost.getWidth() : 0;
+            int rightW = (rightHudPanel != null && rightHudPanel.isVisible() && rightHudPanel.getWidth() > 0) ? rightHudPanel.getWidth() : 0;
             double availW = Math.max(220, w - leftW - rightW - Theme.px(64));
             double availH = Math.max(180, h - Theme.px(210));
             double mapW = Math.min(availW, availH * 2.0) * zoomFactor;
