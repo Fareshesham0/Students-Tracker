@@ -417,12 +417,12 @@ namespace StudentRenewalSetup
                 {
                     try { proc.Kill(); proc.WaitForExit(3000); } catch { }
                 }
-                RunTool("taskkill.exe", "/f /im \"" + AppName + ".exe\"", baseDir);
+                RunTool("taskkill.exe", "/f /im \"" + AppName + ".exe\"", baseDir, true);
             }
             catch { }
         }
 
-        private int RunTool(string fileName, string arguments, string workingDir)
+        private int RunTool(string fileName, string arguments, string workingDir, bool silent = false)
         {
             var psi = new ProcessStartInfo
             {
@@ -436,8 +436,8 @@ namespace StudentRenewalSetup
             };
             using (var p = new Process { StartInfo = psi })
             {
-                p.OutputDataReceived += (s, e) => { if (e.Data != null) Log(e.Data); };
-                p.ErrorDataReceived += (s, e) => { if (e.Data != null) Log(e.Data); };
+                p.OutputDataReceived += (s, e) => { if (!silent && e.Data != null) Log(e.Data); };
+                p.ErrorDataReceived += (s, e) => { if (!silent && e.Data != null) Log(e.Data); };
                 p.Start();
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();

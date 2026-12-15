@@ -26,9 +26,48 @@ jobs:
           if ($wix) { "$($wix.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8 }
           else { choco install wixtoolset -y --no-progress }
 
-      - name: Build app folder and Setup.exe
-        shell: cmd
-        run: call build.bat run
+      - name: Compile, test, and package Windows app + Setup.exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $appName = "Student Renewal Reminders"
+          $appVer = "3.1"
+
+          New-Item -ItemType Directory -Force build\classes, build\input, dist\setup | Out-Null
+          $javaFiles = (Get-ChildItem src\rr\*.java).FullName
+          javac -encoding UTF-8 -Xlint:none -d build\classes $javaFiles
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          if (Test-Path src\resources) {
+            Copy-Item -Recurse -Force src\resources\* build\classes\
+          }
+
+          # Run unit tests before packaging
+          javac -encoding UTF-8 -cp build\classes -d build\classes src\test\AppTest.java
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          java -cp build\classes test.AppTest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item -Recurse -Force build\classes\test
+
+          jar --create --file build\input\RenewalReminder.jar --main-class rr.Main -C build\classes .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          jpackage --type app-image --name $appName --app-version $appVer `
+            --input build\input --main-jar RenewalReminder.jar --main-class rr.Main `
+            --icon assets\logo.ico --dest dist --java-options "-Dfile.encoding=UTF-8"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          jpackage --type exe --name $appName --app-version $appVer `
+            --app-image "dist\$appName" --dest dist\setup `
+            --win-menu --win-shortcut --win-per-user-install --win-dir-chooser `
+            --win-menu-group $appName --vendor $appName `
+            --description "Track international student visa renewals and reminder emails"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $rawSetup = "dist\setup\$appName-$appVer.exe"
+          if (Test-Path $rawSetup) {
+            Rename-Item -Force $rawSetup "$appName Setup.exe"
+          }
 
       - name: Zip the portable app folder
         shell: pwsh

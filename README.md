@@ -1,47 +1,98 @@
-# Student Renewal Reminders
+<p align="center">
+  <img src="assets/logo.png" alt="Student Renewal Reminders Logo" width="84" />
+</p>
 
-A Windows desktop app for university staff to track international students' visa renewals and reminder emails. Written in Java 21 (Swing) with no outside libraries. All data stays on the computer; there is no online database.
+<h1 align="center">Student Renewal Reminders</h1>
 
-## Features
-- Import students from Excel, CSV or Word, with column matching and a preview
-- Dashboard: emails due, missing documents, passports expiring, visa expiries by month, students by country
-- Renewal progress and study status (Studying, Defer, Completed, Quitted), document checklist, notes and history
-- Email drafts from editable templates (opens your own mail app)
-- Daily reminders (Windows Task Scheduler, 09:00) and a "Due today" list
-- One-click PDF dashboard report, Excel exports and monthly reports
-- Automatic daily backups, optional second backup folder, restore, undo
-- Light and dark themes
+<p align="center">
+  <strong>An offline Windows desktop dashboard for university International Student Offices to track student visa renewals, passport expiries, and reminder emails.</strong>
+</p>
 
-## Download
-Go to **Releases** and download `Student Renewal Reminders Setup.exe` (installer) or the portable `.zip`.
-Windows may show "Windows protected your PC" because the app is not code-signed: choose *More info*, then *Run anyway*.
+<p align="center">
+  <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?style=flat-square" />
+  <img alt="Java 21" src="https://img.shields.io/badge/Java-21%20(Zero%20External%20Libraries)-3f7a8c?style=flat-square" />
+  <img alt="Offline" src="https://img.shields.io/badge/Privacy-100%25%20Offline%20Local%20Storage-4c9a6a?style=flat-square" />
+</p>
 
-## Build it yourself
-Needs JDK 21 (and WiX Toolset 3.14 for the installer). On Windows, double-click `build.bat`.
-Output: `dist\Student Renewal Reminders\` (portable app) and `dist\setup\` (installer).
+---
 
-## Automatic builds on GitHub
-Push a tag such as `v3.1` (or run the workflow by hand from the **Actions** tab). The workflow in `.github/workflows/build-installer.yml` builds the installer on a Windows runner and attaches it to a Release.
+## Key Features
 
+### 1. Global View (3D Globe & 2D World Map)
+- **Interactive HD 3D Earth Globe** with offline satellite imagery, vector country borders, and animated arcs flying to your university campus.
+- **2D Flat World Map Toggle** for viewing every country at once or capturing presentation slides.
+- **Country Zoom & Student Drawer:** Click any country pill to smoothly zoom in, inspect live `<COUNTRY> AT A GLANCE` stats, filter by urgency, and jump straight to any student's details.
+- **Instant Search-to-Fly (`Ctrl+K`):** Type a student or country name to fly directly there on the map.
+- **Presentation Mode (`F11`):** Hides toolbars and cycles through top countries automatically for office displays or management demos.
+
+### 2. Executive Dashboard
+- Live KPI cards: **Students**, **Countries**, **Emails due**, **Submitted to EMGS**, and **Passports expiring (6 months)**.
+- **Students by country**, **Visa expiries by month** (next 12 months), **Application status pipeline**, and **Next visa expiries** list.
+- **One-click PDF Dashboard Report** export.
+
+### 3. Student List & Workflow Tools
+- **Smart Import** from Excel (`.xlsx`), CSV, or Word (`.docx`) with automatic column detection and change preview.
+- Full tracking for **Study status**, **Application status** (including EMGS stages), **Clickable document checklist**, **Notes**, **History**, **Undo**, and **Bulk actions**.
+- **Email Drafts** from customizable templates (opens directly in Outlook / your default mail app).
+- **Daily 9:00 AM Windows Notifications** (optional, via Windows Task Scheduler) so no deadline is missed.
+
+### 4. White-Label Ready for Any University
+- Open **University** settings (on the **Global** or **Dashboard** tab) to customize your **University Name**, **Campus City & Globe Coordinates** (12 quick presets + custom lat/lng), **Student Email Label**, and **Official Logo** — no code changes required.
+
+---
+
+## Quick Start (Windows)
+
+1. Click **Code → Download ZIP** on this page and extract the folder.
+2. Double-click **`Setup.exe`**.
+   - Automatically checks for Java 21 (and installs **Temurin JDK 21** if missing).
+   - Builds **`Student Renewal Reminders.exe`** right in the main folder and optionally adds a **Desktop shortcut**.
+3. Open **`Student Renewal Reminders.exe`**.
+
+> **Windows SmartScreen note:** Because the app is not code-signed, Windows may show *"Windows protected your PC"* the first time you run `Setup.exe` or `Student Renewal Reminders.exe`. Click **More info → Run anyway**.
+
+You can also download prebuilt installers directly from the **[Releases](../../releases)** tab whenever a release tag (e.g. `v3.2`) is published.
+
+---
+
+## Privacy, Safety & Laptop Performance
+
+- **100% Offline:** Zero cloud servers, zero external API calls, and zero third-party libraries. All Earth textures and map borders are bundled inside the app.
+- **Local Data & Automatic Backups:** Student records stay on your PC in `%APPDATA%\StudentRenewalReminders\renewal_data.json` with atomic writes, 14-day automatic daily backups, optional second backup folder, and pre-restore safety copies.
+- **Built for Everyday Office Laptops:**
+  - Single-instance lock prevents accidental data overwrites if opened twice.
+  - 3D globe drops to **0% CPU** when minimized, unfocused, or on other tabs.
+  - Responsive layout scales cleanly across `1366×768`, 125%–150% Windows scaling, half-screen windows, and 4K monitors.
+  - Import protection blocks XXE/DTD attacks and caps oversized files safely.
+
+---
+
+## Project Structure
+
+```text
+├── Setup.exe                       # One-click Windows setup launcher
+├── setup/Setup.cs                  # Source for Setup.exe
+├── src/rr/                         # Pure Java 21 Swing application
+│   ├── GlobalView.java             # 3D Globe, 2D Map, Country Drawer & Presentation Mode
+│   ├── CountryGeo.java             # Offline country coordinates & alias lookup
+│   ├── Dashboard.java              # Executive dashboard & charts
+│   ├── App.java                    # Main window, Student list & filters
+│   ├── Store.java                  # Atomic JSON storage, backups & university branding
+│   └── ...                         # Importer, Xlsx, PdfExport, Mail, Notifier, Theme
+├── src/resources/                  # Bundled offline Earth texture, borders & coordinates
+├── src/test/AppTest.java           # Automated unit test suite (41 tests)
+├── assets/                         # App icons (logo.ico, logo.png)
+├── docs/USER_GUIDE.txt             # Staff user guide
+└── .github/workflows/              # Automated Windows installer & portable ZIP releases
 ```
-git tag v3.1
-git push origin v3.1
+
+---
+
+## Automatic Releases (GitHub Actions)
+
+Pushing a version tag (or running **Build Windows installer** from the **Actions** tab) automatically compiles, runs all 41 unit tests, builds `Student Renewal Reminders Setup.exe` and `Student-Renewal-Reminders-portable.zip`, and attaches them to a GitHub Release:
+
+```bash
+git tag v3.2
+git push origin v3.2
 ```
-
-## Privacy
-Student data lives in `%APPDATA%\StudentRenewalReminders` on the user's PC and is never part of this repository. `.gitignore` blocks `.json`, `.xlsx`, `.csv`, `.docx` and `.pdf` files so a student list can't be committed by accident.
-
-See `docs/USER_GUIDE.txt` for the user guide and `PROJECT_NOTES.md` for design decisions.
-
-## What's new in 3.1
-- **New import layout**: title line and blank line above the headings are found automatically. Columns: student ID, name, citizenship, passport number, gender, intake semester and admission, programme title, mode, student status, address parts (joined into one Home address), HP number, UniKL email, personal email, passport expiry and visa expiry (dates or any text).
-- **Study statuses**: In Study, Defer (NonMC), Deferred (UnReg), VIVA (PG), Extended VIVA (PG), Study Completed, Quitted. Study Completed and Quitted show green and get no reminders.
-- **Complete (Yes/No)** replaces the Missing documents column. Complete = Yes is the only thing that finishes a renewal: the row turns green and the student leaves the reminder lists.
-- **Application status** (was Renewal progress) is a label only, with two new steps: EMGS request passport and EMGS issue. Choosing Done does not remove a student from the reminders.
-- **Online payment** column (Yes/No).
-- **Mode** can be picked (By Research, By Course work, Other) or typed straight in the list.
-- **Dates** show as dd/mm/yyyy in the list, details, dashboard and PDF.
-- Email drafts can go to the UniKL email, personal email or both.
-- `build.bat` builds into `dist_new_<number>` if the old `dist` folder is locked.
-
-See `CONTEXT.md` for a full description of the project.
