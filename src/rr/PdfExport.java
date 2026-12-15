@@ -207,24 +207,27 @@ public final class PdfExport {
         // progress (top right)
         int rx = M + lw + 30, rw = W - M - rx, ph1 = 445;
         panel(g, rx, py, rw, ph1, "Application status", null);
+        int[] showIdx = {0, 2, 3, 4, 5, 6}; // omit "Waiting for documents"
         Color[] sc = {GREY, AMBER, TEAL, PURPLE, BROWN, new Color(0x5c, 0x85, 0xb5), GREEN};
-        int totalStatus = 0; for (int n : d.statusCounts) totalStatus += n;
+        int totalStatus = 0; for (int idx : showIdx) totalStatus += d.statusCounts[idx];
         int bx = rx + 36, bw = rw - 72, by = py + 86;
         if (totalStatus > 0) {
             int x0 = bx;
-            for (int i = 0; i < d.statusCounts.length; i++) {
-                int w = (int) Math.round((double) bw * d.statusCounts[i] / totalStatus);
-                if (i == d.statusCounts.length - 1) w = bx + bw - x0;
-                g.setColor(sc[i]); g.fillRect(x0, by, Math.max(0, w - 3), 30);
+            for (int k = 0; k < showIdx.length; k++) {
+                int idx = showIdx[k];
+                int w = (int) Math.round((double) bw * d.statusCounts[idx] / totalStatus);
+                if (k == showIdx.length - 1) w = bx + bw - x0;
+                g.setColor(sc[idx]); g.fillRect(x0, by, Math.max(0, w - 3), 30);
                 x0 += w;
             }
         } else { g.setColor(LINE); g.fillRect(bx, by, bw, 30); }
-        String[] names = {"Not yet (renewal not started)", "Waiting for documents", "Documents collected", "Submitted to EMGS", "EMGS requested passport", "EMGS issued visa", "Renewal done"};
-        for (int i = 0; i < names.length; i++) {
-            int y = by + 76 + i * 44;
-            g.setColor(sc[i]); g.fillOval(bx, y - 20, 22, 22);
-            text(g, names[i], bx + 40, y, font(Font.PLAIN, 28), INK);
-            textRight(g, "" + d.statusCounts[i], bx + bw, y, font(Font.BOLD, 28), INK);
+        String[] names = {"Not yet (renewal not started)", "", "Documents collected", "Submitted to EMGS", "EMGS requested passport", "EMGS issued visa", "Renewal done"};
+        for (int k = 0; k < showIdx.length; k++) {
+            int idx = showIdx[k];
+            int y = by + 80 + k * 50;
+            g.setColor(sc[idx]); g.fillOval(bx, y - 20, 22, 22);
+            text(g, names[idx], bx + 40, y, font(Font.PLAIN, 28), INK);
+            textRight(g, "" + d.statusCounts[idx], bx + bw, y, font(Font.BOLD, 28), INK);
         }
 
         // study status (middle right — clean 2-column grid with full readable labels)
