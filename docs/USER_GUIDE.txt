@@ -1,66 +1,53 @@
-STUDENT RENEWAL REMINDERS  -  START HERE
-=========================================
+STUDENTS TRACKER  -  START HERE
+===============================
 
 What is in this folder
-  build.bat      Double-click to build the app and the Setup file.
+  Setup.exe      Double-click to set up Students Tracker.exe right in this folder.
+  setup\         Source code for Setup.exe.
   assets\        The app logo (logo.png, logo.ico).
-  src\rr\        The program (Java). Open this folder in VS Code to read or change it.
-  .vscode\       VS Code settings so Run and Build work with one click.
+  src\rr\        The program (pure Java 21, zero external libraries).
+  src\resources\ Offline Earth texture, country coordinates, and vector borders.
 
-TO GET THE SETUP FILE (one time)
-  1. Double-click build.bat.
-  2. If Java (JDK 21) or the WiX Toolset are missing, the script tries to install them
-     with Windows Package Manager (winget). Say yes if Windows asks.
-     Manual downloads if that fails:
-       Java JDK 21  : https://adoptium.net
-       WiX Toolset 3: https://github.com/wixtoolset/wix3/releases
-  3. When it says "All done", open the dist folder:
-       dist\setup\Student Renewal Reminders Setup.exe   <- run this to install the app
-       dist\Student Renewal Reminders\                  <- the app itself (runs without installing)
-  4. Run the Setup. It adds a Start menu entry and a desktop shortcut with the logo.
-
-TO RUN THE APP FROM VS CODE
-  Open this folder in VS Code (File > Open Folder), install the "Extension Pack for Java"
-  when VS Code offers it, then press F5.
+QUICK START (one time)
+  1. Double-click Setup.exe.
+  2. If Java (JDK 21) is missing, Setup.exe installs Temurin JDK 21 automatically
+     via Windows Package Manager (winget). Say yes if Windows asks.
+     Manual download if needed: https://adoptium.net
+  3. When Setup finishes, open Students Tracker.exe right in this folder
+     (or use the Desktop shortcut if you ticked that box).
 
 WHERE YOUR DATA IS
   C:\Users\<you>\AppData\Roaming\StudentRenewalReminders
-  - renewal_data.json is your students, notes, history and settings.
-  - Automatic backups (renewal_auto_YYYYMMDD.json) are kept there too, 14 days by default.
-  - Installing a newer version keeps this data. Uninstalling does not delete it.
-  - The Setup contains no student data.
+  - renewal_data.json stores your students, notes, history, and settings.
+  - Automatic backups (renewal_auto_YYYYMMDD.json) are kept there too (14 days by default).
+  - Updating to a newer version keeps all your existing data safely.
+  - Setup.exe contains no student data.
 
-MOVING YOUR STUDENTS FROM THE OLD PYTHON APP
-  In the old app use Export > Full list (Excel). In the new app click Import and choose
-  that file. Columns are matched for you and you can check the preview before importing.
+MAIN PAGES
+  - Global       : Interactive 3D Earth globe & 2D flat world map with animated arcs,
+                   country zoom + student drawer, Search-to-Fly (Ctrl+K), Hide/Show
+                   panels toggle, Presentation Mode (F11), and University Settings.
+  - Dashboard    : Summary KPI cards (Students, Countries, Emails due, Submitted to EMGS,
+                   Passports), Students by country, Application status, Visa expiries by
+                   month, Next visa expiries, and one-click Export PDF.
+  - Student list : Import Excel/CSV/Word, add/edit/bulk actions, clickable document
+                   checklist, email drafts, notes, history, backups, and undo.
+
+APPLICATION STATUS STAGES
+  1. Not yet
+  2. Collected (Documents collected)
+  3. Submitted to EMGS
+  4. EMGS request passport
+  5. On hold (EMGS issue)
+  6. Done (Renewal done)
+
+CUSTOMIZING FOR ANOTHER UNIVERSITY
+  Click "University" (top-left on the Global tab or top-right on Dashboard) to set your
+  University name, Campus city & globe coordinates, Student email label, and Logo.
 
 NOTES
   - Windows may say "Windows protected your PC" because the app is not digitally signed.
     Click More info, then Run anyway.
-  - Daily notifications: click "Enable daily notifications" in the app (09:00 every day).
-
-WHAT'S NEW IN 3.1
-  - New column layout (UniKL email + Personal email, Gender, Intake semester/admission, Programme, Mode, split address fields).
-  - 7 study statuses (In Study, Defer (NonMC), Deferred (UnReg), VIVA (PG), Extended VIVA (PG), Study Completed, Quitted).
-  - 7 application statuses (added EMGS request passport and EMGS issue), plus Complete and Online payment columns.
-  - Draft email lets you choose UniKL email, Personal email, or Both.
-
-WHAT'S NEW IN 3.0
-  - Students are no longer archived automatically when a renewal is Done; archive them by hand if you want.
-  - Next renewal button: when a student gets a new visa, tick them and click Next renewal, type the new visa expiry, and tracking starts again (archived students are restored, undo is available).
-  - Study status now has Completed and Quitted. They stay in the lists, filters and PDF.
-  - Follow-ups were removed from the whole app.
-  - Remove and Bulk actions work on all ticked students, with Undo.
-  - The how-to guide opens on the first run only; the Due today list then shows once a day.
-  - The PDF has no student limit and shows study status.
-  - Dashboard > Export PDF: a clean A4 landscape PDF (summary page + next visa expiries) to present to your boss.
-
-IN 2.9
-  - "Due today" list opens once a day when you open the app (visa emails, follow-ups,
-    visas expired or expiring within 30 days, and students ready to start).
-  - "Start due renewals" button: moves "Not yet" students whose reminder date arrived to "Waiting for documents".
-  - Visa dates that are expired or within 30 days show a red ▲ in the list. New filter: "Visa expiring (30 days)".
-  - Automatic backup can also copy to a second folder (USB / OneDrive).
-  - Reports: new sheets "Country by progress" and "Not yet (upcoming)".
-  - Search also looks in notes, activity notes and history.
-  - Daily notification fixed for folder names with spaces.
+  - Daily notifications: click "Enable daily notifications" on the Student list tab
+    (runs at 09:00 every day).
+  - "Due today" popup opens automatically on launch whenever any student is due today.
