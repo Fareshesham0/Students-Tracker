@@ -75,6 +75,7 @@ public final class GlobalView extends JPanel {
     // Live data & selection state
     private List<Student> lastAll = List.of();
     private final Map<String, CountryAgg> lastByCode = new LinkedHashMap<>();
+    private final List<Student> unmappedStudents = new ArrayList<>();
     private String selectedCountryCode = null;
     private int drawerUrgencyFilter = -1; // -1 = all, 3=crit, 2=warn, 1=ok, 0=done
     private boolean tabActive = true;
@@ -553,7 +554,7 @@ public final class GlobalView extends JPanel {
         unmappedLabel.setForeground(COL_WARN);
         unmappedPill.add(unmappedLabel, BorderLayout.CENTER);
         unmappedPill.setVisible(false);
-        Ui.clickable(unmappedPill, () -> app.showList("All students", "Not set", null));
+        Ui.clickable(unmappedPill, this::showUnmappedDialog);
 
         col.add(dateLabel);
         col.add(Ui.gap(10));
@@ -875,6 +876,7 @@ public final class GlobalView extends JPanel {
         for (Student s : all) if (!s.archived) active.add(s);
 
         lastByCode.clear();
+        unmappedStudents.clear();
         int emailsDue = 0, readyStart = 0, visaSoon = 0;
         int nCrit = 0, nWarn = 0, nOk = 0, nDone = 0;
         List<Student> dueList = new ArrayList<>();
@@ -903,6 +905,7 @@ public final class GlobalView extends JPanel {
             CountryGeo.Info geo = CountryGeo.lookup(rawCountry);
             if (geo == null) {
                 unmappedCount++;
+                unmappedStudents.add(s);
             } else {
                 CountryAgg agg = lastByCode.computeIfAbsent(geo.code(), k -> new CountryAgg(geo, rawCountry));
                 agg.students.add(s);
@@ -1266,6 +1269,37 @@ public final class GlobalView extends JPanel {
         row.add(right, BorderLayout.EAST);
         Ui.clickable(row, () -> app.showStudentInList(s));
         return row;
+    }
+
+    private void showUnmappedDialog() {
+        if (unmappedStudents.isEmpty()) return;
+        JDialog d = Ui.dialog(app.frame, "Students not on the map (" + unmappedStudents.size() + ")", 560, 420);
+        JPanel body = new JPanel();
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+        body.setOpaque(false);
+        body.add(Ui.label("These students have a blank or unrecognised country. Click a student to view or edit their country:", Font.PLAIN, 12.5f, MUTED));
+        body.add(Ui.gap(10));
+        for (Student s : unmappedStudents) {
+            JPanel row = new JPanel(new BorderLayout(10, 0));
+            row.setBackground(CARD);
+            row.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 52));
+            String cText = Util.cleanCountry(s.country).isEmpty() ? "(blank)" : Util.cleanCountry(s.country);
+            JLabel left = Ui.label(s.name + (s.studentId.isEmpty() ? "" : "  ·  " + s.studentId), Font.BOLD, 13f, TEXT);
+            JLabel right = Ui.label("Country: " + cText, Font.PLAIN, 12f, AMBER);
+            row.add(left, BorderLayout.WEST);
+            row.add(right, BorderLayout.EAST);
+            Ui.clickable(row, () -> { d.dispose(); app.showStudentInList(s); });
+            body.add(row);
+            body.add(Ui.gap(6));
+        }
+        JScrollPane sp = Ui.scroll(body);
+        sp.setBorder(null);
+        sp.getViewport().setBackground(BG);
+        Ui.dialogBody(d, sp, Ui.button("Close", d::dispose));
+        d.setVisible(true);
     }
 
     private static String escapeHtml(String s) {
