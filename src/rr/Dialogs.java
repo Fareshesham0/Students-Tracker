@@ -649,13 +649,12 @@ public final class Dialogs extends DataDialogs {
     /** White-label university branding: name, campus city/coordinates, email label, and custom logo. */
     public static void universitySettings(App app) {
         Store st = app.store;
-        JDialog d = Ui.dialog(app.frame, "University settings", 620, 480);
+        JDialog d = Ui.dialog(app.frame, "University settings", 580, 420);
         Ui.Form f = new Ui.Form();
 
         JTextField nameF = Ui.field(st.uniName(), 28);
         JTextField cityF = Ui.field(st.uniCity(), 28);
-        JTextField latF = Ui.field(String.valueOf(st.uniLat()), 9);
-        JTextField lngF = Ui.field(String.valueOf(st.uniLng()), 9);
+        double[] coords = {st.uniLat(), st.uniLng()};
         JTextField emailLblF = Ui.field(st.uniEmailLabel(), 28);
 
         String[][] presets = {
@@ -680,14 +679,10 @@ public final class Dialogs extends DataDialogs {
             int idx = presetBox.getSelectedIndex();
             if (idx > 0) {
                 cityF.setText(presets[idx][1]);
-                latF.setText(presets[idx][2]);
-                lngF.setText(presets[idx][3]);
+                coords[0] = Double.parseDouble(presets[idx][2]);
+                coords[1] = Double.parseDouble(presets[idx][3]);
             }
         });
-
-        JPanel coordRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        coordRow.add(Ui.label("Lat")); coordRow.add(latF);
-        coordRow.add(Ui.label("Lng")); coordRow.add(lngF);
 
         java.nio.file.Path[] pendingLogo = {null};
         boolean[] clearLogo = {false};
@@ -713,25 +708,15 @@ public final class Dialogs extends DataDialogs {
         f.add("University name", nameF);
         f.add("Campus city preset", presetBox);
         f.add("Campus city", cityF);
-        f.add("Globe hub coordinates", coordRow);
         f.add("Student email label", emailLblF);
         f.add("University logo", logoRow);
-        f.addWide(Ui.muted("All 3D globe arcs fly to your campus coordinates, and your university name & logo appear across the app."));
+        f.addWide(Ui.wrap("Your university name, campus city, and logo appear across the Global map, Dashboard, and exported PDFs.", 500, 12f, MUTED));
 
         Ui.dialogBody(d, f, Ui.button("Cancel", d::dispose), Ui.button("Save settings", Ui.Kind.PRIMARY, () -> {
-            double lat, lng;
-            try {
-                lat = Double.parseDouble(latF.getText().trim());
-                lng = Double.parseDouble(lngF.getText().trim());
-                if (lat < -85 || lat > 85 || lng < -180 || lng > 180) throw new NumberFormatException();
-            } catch (NumberFormatException ex) {
-                Ui.error(d, "Invalid coordinates", "Latitude must be between -85 and 85, and longitude between -180 and 180.");
-                return;
-            }
             st.set("uni_name", nameF.getText().trim());
             st.set("uni_city", cityF.getText().trim().isEmpty() ? "Kuala Lumpur" : cityF.getText().trim());
-            st.set("uni_lat", String.valueOf(lat));
-            st.set("uni_lng", String.valueOf(lng));
+            st.set("uni_lat", String.valueOf(coords[0]));
+            st.set("uni_lng", String.valueOf(coords[1]));
             st.set("uni_email_label", emailLblF.getText().trim().isEmpty() ? "University email" : emailLblF.getText().trim());
             try {
                 java.nio.file.Path dest = st.dir.resolve("university_logo.png");
