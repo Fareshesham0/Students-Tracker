@@ -96,10 +96,19 @@ public class DataDialogs {
         pane.setBackground(CARD);
         pane.setCaretPosition(0);
         content.add(Ui.scroll(pane), BorderLayout.CENTER);
-        JCheckBox show = Ui.check("Show this guide when the app starts", app.store.get("show_help_on_start", "0").equals("1"));
-        content.add(show, BorderLayout.SOUTH);
-        Runnable close = () -> { app.store.set("help_seen", "1"); app.store.set("show_help_on_start", show.isSelected() ? "1" : "0"); app.store.save(); d.dispose(); };
-        d.addWindowListener(new WindowAdapter() { public void windowClosing(WindowEvent e) { close.run(); } });
+        JCheckBox dontShow = Ui.check("Don't show this guide again when the app starts", !app.store.get("show_help_on_start", "0").equals("1"));
+        content.add(dontShow, BorderLayout.SOUTH);
+        Runnable persist = () -> {
+            app.store.set("help_seen", "1");
+            app.store.set("show_help_on_start", dontShow.isSelected() ? "0" : "1");
+            app.store.save();
+        };
+        dontShow.addActionListener(e -> persist.run());
+        Runnable close = () -> { persist.run(); d.dispose(); };
+        d.addWindowListener(new WindowAdapter() {
+            public void windowClosing(WindowEvent e) { close.run(); }
+            public void windowClosed(WindowEvent e) { persist.run(); }
+        });
         d.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
         JPanel south = Ui.dialogBody(d, content, Ui.button("Got it", Ui.Kind.PRIMARY, close));
         south.setLayout(new BorderLayout());
