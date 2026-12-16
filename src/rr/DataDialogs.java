@@ -35,6 +35,25 @@ public class DataDialogs {
         return Paths.get(fd.getDirectory(), fd.getFile());
     }
 
+    static Path studentsListDir() {
+        Path dir = Paths.get("").toAbsolutePath().resolve("Students Lists");
+        try { Files.createDirectories(dir); return dir; }
+        catch (Exception ex) {
+            Path fallback = Paths.get(System.getProperty("user.home"), "Documents", "Students Tracker Lists");
+            try { Files.createDirectories(fallback); } catch (Exception ignored) { }
+            return fallback;
+        }
+    }
+
+    static String nextAvailableName(Path dir, String base, String ext) {
+        String name = base + ext;
+        int copy = 1;
+        while (Files.exists(dir.resolve(name))) {
+            name = base + " (" + copy++ + ")" + ext;
+        }
+        return name;
+    }
+
     static Path chooseFolder(Component parent, String title, Path start) {
         JFileChooser fc = new JFileChooser(start == null ? null : start.toFile());
         fc.setDialogTitle(title);
@@ -205,7 +224,9 @@ public class DataDialogs {
 
     static boolean exportReportExcel(Component parent, App app, int year, int month) {
         Report r = reportData(app, year, month);
-        Path p = saveFile(parent, "Save the report", String.format("renewal_report_%d-%02d.xlsx", year, month));
+        Path listDir = studentsListDir();
+        String defaultName = nextAvailableName(listDir, String.format("renewal_report_%d-%02d", year, month), ".xlsx");
+        Path p = saveFile(parent, "Save the report", listDir, defaultName);
         if (p == null) return false;
         List<Xlsx.Sheet> sheets = new ArrayList<>();
         List<List<Object>> sum = new ArrayList<>();
@@ -398,7 +419,10 @@ public class DataDialogs {
             list.removeIf(s -> !shown.contains(s.id));
             if (list.isEmpty()) { Ui.info(app.frame, "Nothing to export", "There are no students in the current view."); return; }
         }
-        Path p = saveFile(app.frame, currentView ? "Export students currently shown" : "Export all student records", currentView ? "student_list_view.xlsx" : "student_list_all.xlsx");
+        Path listDir = studentsListDir();
+        String base = (currentView ? "student_list_view_" : "student_list_all_") + LocalDate.now();
+        String defaultName = nextAvailableName(listDir, base, ".xlsx");
+        Path p = saveFile(app.frame, currentView ? "Export students currently shown" : "Export all student records", listDir, defaultName);
         if (p == null) return;
         int months = app.store.reminderMonths();
         List<List<Object>> rows = new ArrayList<>();
