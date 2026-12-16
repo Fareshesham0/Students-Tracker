@@ -197,7 +197,7 @@ public final class PdfExport {
         int top = 1; for (Util.CountryCount c : list) top = Math.max(top, c.count());
         int cols = list.size() > 16 ? 2 : 1, perCol = (list.size() + cols - 1) / Math.max(1, cols);
         int areaH = ph - 120, rowH = Math.min(96, areaH / Math.max(1, perCol)), ry = py + 100;
-        int colW = (lw - 72) / cols, labelW = cols == 1 ? 300 : 210, barMax = colW - labelW - (cols == 1 ? 250 : 170);
+        int colW = (lw - 72) / cols, labelW = cols == 1 ? 300 : 210, barMax = colW - labelW - (cols == 1 ? 260 : 190);
         int fpx = rowH >= 80 ? 30 : rowH >= 60 ? 27 : 24, barH = Math.max(18, (int) (rowH * 0.42));
         for (int i = 0; i < list.size(); i++) {
             Util.CountryCount c = list.get(i);
@@ -207,7 +207,7 @@ public final class PdfExport {
             g.setColor(c.label().equals("Not set") ? GREY : COUNTRY[i % COUNTRY.length]);
             int len = Math.max(10, barMax * c.count() / top);
             g.fill(new RoundRectangle2D.Double(x0 + labelW, mid - barH / 2.0, len, barH, 10, 10));
-            text(g, c.count() + "   " + Math.round(100.0 * c.count() / Math.max(1, d.active.size())) + "%", x0 + labelW + len + 16, mid + fpx / 3, font(Font.BOLD, fpx), INK);
+            text(g, c.count() + "   " + Util.fmtPct(c.count(), d.active.size()), x0 + labelW + len + 16, mid + fpx / 3, font(Font.BOLD, fpx), INK);
         }
         if (list.isEmpty()) text(g, "No students added yet.", M + 36, ry + 40, font(Font.PLAIN, 30), MUTED);
 

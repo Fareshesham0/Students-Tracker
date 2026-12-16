@@ -226,4 +226,13 @@ public final class Util {
         if (cell.length() > 0 || !row.isEmpty()) { row.add(cell.toString()); rows.add(row); }
         return rows;
     }
+
+    /** Formats a share percentage cleanly: shows 1 decimal place (e.g. "0.4%") when non-zero &lt; 1%, or "&lt;0.1%" if tiny. */
+    public static String fmtPct(int count, int total) {
+        if (count <= 0 || total <= 0) return "0%";
+        double pct = 100.0 * count / total;
+        if (pct < 0.1) return "<0.1%";
+        if (pct < 1.0) return String.format(Locale.ROOT, "%.1f%%", pct);
+        return Math.round(pct) + "%";
+    }
 }

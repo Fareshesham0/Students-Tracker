@@ -363,7 +363,7 @@ public final class Dashboard extends JPanel {
             int total = 0, top = 0;
             for (Util.CountryCount c : groups) { total += c.count(); top = Math.max(top, c.count()); }
             int labelW = Math.min(190, Math.max(110, (int) (w * 0.30)));
-            int barMax = Math.max(40, w - labelW - 110);
+            int barMax = Math.max(40, w - labelW - 124);
             for (int i = 0; i < groups.size(); i++) {
                 Util.CountryCount c = groups.get(i);
                 int y = i * ROW;
@@ -378,7 +378,7 @@ public final class Dashboard extends JPanel {
                 g.setColor(c.label().equals("Not set") ? NOT_SET : COUNTRY_COLORS[i % COUNTRY_COLORS.length]);
                 g.fill(new RoundRectangle2D.Double(labelW, y + 10, len, ROW - 20, 6, 6));
                 g.setColor(TEXT); g.setFont(font(Font.BOLD, 13f));
-                g.drawString(c.count() + "   " + Math.round(100.0 * c.count() / total) + "%", labelW + len + 10, y + (ROW + fm.getAscent() - fm.getDescent()) / 2);
+                g.drawString(c.count() + "   " + Util.fmtPct(c.count(), total), labelW + len + 10, y + (ROW + fm.getAscent() - fm.getDescent()) / 2);
             }
             g.dispose();
         }
