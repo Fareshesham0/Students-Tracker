@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Net;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -24,11 +26,13 @@ namespace StudentRenewalSetup
     {
         private const string AppName = "Students Tracker";
         private const string AppVer = "3.1";
+        private const string RepoZipUrl = "https://github.com/Fareshesham0/student-renewal-reminders/archive/refs/heads/main.zip";
 
         private readonly string baseDir;
         private readonly Label statusLabel;
         private readonly ProgressBar progressBar;
         private readonly TextBox logBox;
+        private readonly CheckBox updateCheck;
         private readonly CheckBox shortcutCheck;
         private readonly Button primaryBtn;
         private readonly Button folderBtn;
@@ -70,7 +74,7 @@ namespace StudentRenewalSetup
 
             var subtitle = new Label
             {
-                Text = "Automatically downloads any missing components (Java 21) and sets up the app folder here.",
+                Text = "Pulls the latest update from GitHub (when online), installs Java 21 if needed, and sets up the app here.",
                 Font = new Font("Segoe UI", 9f),
                 ForeColor = Color.FromArgb(159, 176, 189),
                 Location = new Point(24, 52),
@@ -109,12 +113,21 @@ namespace StudentRenewalSetup
                 Font = new Font("Consolas", 8.5f)
             };
 
-            shortcutCheck = new CheckBox
+            updateCheck = new CheckBox
             {
-                Text = "Create a Desktop shortcut",
+                Text = "Download latest update from GitHub (if online)",
                 Checked = true,
                 ForeColor = Color.FromArgb(220, 230, 240),
                 Location = new Point(24, 304),
+                AutoSize = true
+            };
+
+            shortcutCheck = new CheckBox
+            {
+                Text = "Create Desktop shortcut",
+                Checked = true,
+                ForeColor = Color.FromArgb(220, 230, 240),
+                Location = new Point(352, 304),
                 AutoSize = true
             };
 
@@ -166,7 +179,7 @@ namespace StudentRenewalSetup
             Controls.AddRange(new Control[]
             {
                 title, subtitle, statusLabel, progressBar, logBox,
-                shortcutCheck, primaryBtn, folderBtn, closeBtn
+                updateCheck, shortcutCheck, primaryBtn, folderBtn, closeBtn
             });
 
             FormClosing += (s, e) =>
@@ -215,30 +228,39 @@ namespace StudentRenewalSetup
         {
             running = true;
             primaryBtn.Enabled = false;
+            updateCheck.Enabled = false;
             shortcutCheck.Enabled = false;
             closeBtn.Enabled = false;
             logBox.Clear();
 
             string tempWork = Path.Combine(Path.GetTempPath(), "srr_setup_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            bool pullLatest = updateCheck.Checked;
             bool makeShortcut = shortcutCheck.Checked;
 
             try
             {
                 await Task.Run(() =>
                 {
+                    // 1. Optional GitHub auto-update (safe offline fallback)
+                    if (pullLatest)
+                    {
+                        SetStatus("Step 1/5: Checking GitHub for latest update...", 8);
+                        TryPullFromGitHub(tempWork);
+                    }
+
                     string srcDir = Path.Combine(baseDir, "src", "rr");
                     if (!Directory.Exists(srcDir))
                     {
-                        throw new Exception("Could not find the 'src\\rr' folder next to Setup.exe.\nPlease extract the full ZIP file before running Setup.exe.");
+                        throw new Exception("Could not find the 'src\\rr' folder next to Setup.exe.\nConnect to the internet so Setup.exe can download it, or extract the full ZIP file first.");
                     }
 
-                    // 1. Find or install JDK 21
-                    SetStatus("Step 1/4: Checking for Java 21...", 10);
+                    // 2. Find or install JDK 21
+                    SetStatus("Step 2/5: Checking for Java 21...", 20);
                     string jdkHome = FindJdk();
                     if (string.IsNullOrEmpty(jdkHome))
                     {
                         Log("Java JDK 21 was not found on this laptop. Downloading and installing Temurin JDK 21...");
-                        SetStatus("Step 1/4: Downloading Java 21 (this may take 1–2 minutes)...", 20);
+                        SetStatus("Step 2/5: Downloading Java 21 (this may take 1–2 minutes)...", 28);
                         int wcode = RunTool("winget",
                             "install --id EclipseAdoptium.Temurin.21.JDK -e --accept-package-agreements --accept-source-agreements --silent",
                             baseDir);
@@ -254,8 +276,8 @@ namespace StudentRenewalSetup
                     string jarExe = Path.Combine(binDir, "jar.exe");
                     string jpackageExe = Path.Combine(binDir, "jpackage.exe");
 
-                    // 2. Compile Java sources + resources into temp folder
-                    SetStatus("Step 2/4: Compiling application...", 45);
+                    // 3. Compile Java sources + resources into temp folder
+                    SetStatus("Step 3/5: Compiling application...", 48);
                     string classesDir = Path.Combine(tempWork, "classes");
                     string inputDir = Path.Combine(tempWork, "input");
                     Directory.CreateDirectory(classesDir);
@@ -280,8 +302,8 @@ namespace StudentRenewalSetup
                     int jErr = RunTool(jarExe, "--create --file \"" + jarPath + "\" --main-class rr.Main -C \"" + classesDir + "\" .", baseDir);
                     if (jErr != 0) throw new Exception("Packaging JAR failed (exit " + jErr + ").");
 
-                    // 3. Place Student Renewal Reminders.exe directly in the main folder
-                    SetStatus("Step 3/4: Setting up '" + AppName + ".exe' in this folder...", 72);
+                    // 4. Place Students Tracker.exe directly in the main folder
+                    SetStatus("Step 4/5: Setting up '" + AppName + ".exe' in this folder...", 72);
                     StopRunningApp();
 
                     string stageDest = Path.Combine(tempWork, "out");
@@ -330,8 +352,8 @@ namespace StudentRenewalSetup
                     installedExe = mainExe;
                     Log("App ready right in main folder: " + installedExe);
 
-                    // 4. Optional Desktop shortcut
-                    SetStatus("Step 4/4: Finishing up...", 92);
+                    // 5. Optional Desktop shortcut
+                    SetStatus("Step 5/5: Finishing up...", 92);
                     if (makeShortcut && File.Exists(installedExe))
                     {
                         CreateDesktopShortcut(installedExe, baseDir);
@@ -353,6 +375,7 @@ namespace StudentRenewalSetup
                 SetStatus("Setup did not finish.", 0);
                 MessageBox.Show(this, ex.Message, AppName + " — Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 primaryBtn.Enabled = true;
+                updateCheck.Enabled = true;
                 shortcutCheck.Enabled = true;
                 closeBtn.Enabled = true;
             }
@@ -360,6 +383,71 @@ namespace StudentRenewalSetup
             {
                 running = false;
                 try { if (Directory.Exists(tempWork)) Directory.Delete(tempWork, true); } catch { }
+            }
+        }
+
+        private void TryPullFromGitHub(string tempWork)
+        {
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                Directory.CreateDirectory(tempWork);
+                string zipPath = Path.Combine(tempWork, "latest.zip");
+                string extractDir = Path.Combine(tempWork, "gh");
+
+                Log("Downloading latest update from GitHub...");
+                using (var wc = new WebClient())
+                {
+                    wc.Headers.Add("User-Agent", "StudentsTracker-Setup");
+                    wc.DownloadFile(RepoZipUrl, zipPath);
+                }
+
+                ZipFile.ExtractToDirectory(zipPath, extractDir);
+                string[] topDirs = Directory.GetDirectories(extractDir);
+                if (topDirs.Length == 0)
+                {
+                    Log("GitHub archive was empty — keeping local files.");
+                    return;
+                }
+                string repoRoot = topDirs[0];
+                string newRr = Path.Combine(repoRoot, "src", "rr");
+                if (!Directory.Exists(newRr))
+                {
+                    Log("Downloaded archive did not contain src\\rr — keeping local files.");
+                    return;
+                }
+
+                // Refresh source, resources, assets, and docs cleanly without touching user exports or AppData
+                string dstRr = Path.Combine(baseDir, "src", "rr");
+                SafeDeleteDir(dstRr);
+                CopyDirectory(newRr, dstRr);
+
+                string newRes = Path.Combine(repoRoot, "src", "resources");
+                if (Directory.Exists(newRes))
+                {
+                    CopyDirectory(newRes, Path.Combine(baseDir, "src", "resources"));
+                }
+                string newAssets = Path.Combine(repoRoot, "assets");
+                if (Directory.Exists(newAssets))
+                {
+                    CopyDirectory(newAssets, Path.Combine(baseDir, "assets"));
+                }
+                string newDocs = Path.Combine(repoRoot, "docs");
+                if (Directory.Exists(newDocs))
+                {
+                    CopyDirectory(newDocs, Path.Combine(baseDir, "docs"));
+                }
+                string newReadme = Path.Combine(repoRoot, "README.md");
+                if (File.Exists(newReadme))
+                {
+                    try { File.Copy(newReadme, Path.Combine(baseDir, "README.md"), true); } catch { }
+                }
+
+                Log("Updated to the latest version from GitHub.");
+            }
+            catch (Exception ex)
+            {
+                Log("Could not reach GitHub (" + ex.Message + ") — continuing with local files.");
             }
         }
 
