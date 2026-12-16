@@ -649,14 +649,14 @@ public final class Dialogs extends DataDialogs {
     /** White-label university branding: name, campus city/coordinates, email label, and custom logo. */
     public static void universitySettings(App app) {
         Store st = app.store;
-        JDialog d = Ui.dialog(app.frame, "University settings", 560, 470);
+        JDialog d = Ui.dialog(app.frame, "University settings", 620, 480);
         Ui.Form f = new Ui.Form();
 
-        JTextField nameF = Ui.field(st.uniName(), 30);
-        JTextField cityF = Ui.field(st.uniCity(), 30);
-        JTextField latF = Ui.field(String.valueOf(st.uniLat()), 14);
-        JTextField lngF = Ui.field(String.valueOf(st.uniLng()), 14);
-        JTextField emailLblF = Ui.field(st.uniEmailLabel(), 30);
+        JTextField nameF = Ui.field(st.uniName(), 28);
+        JTextField cityF = Ui.field(st.uniCity(), 28);
+        JTextField latF = Ui.field(String.valueOf(st.uniLat()), 9);
+        JTextField lngF = Ui.field(String.valueOf(st.uniLng()), 9);
+        JTextField emailLblF = Ui.field(st.uniEmailLabel(), 28);
 
         String[][] presets = {
             {"Choose a city preset...", "", "", ""},
