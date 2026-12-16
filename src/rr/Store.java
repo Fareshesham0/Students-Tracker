@@ -254,7 +254,35 @@ public final class Store {
     }
     public synchronized int backupKeep() { return getInt("auto_backup_keep", 14, 1, 365); }
 
-    /** One backup file per day. Returns the file, or null if nothing was done. */
+    private static final DateTimeFormatter BACKUP_DATE_FMT = DateTimeFormatter.ofPattern("ddMMyyyy");
+
+    private static LocalDate parseBackupDate(String fileName) {
+        if (fileName == null || !fileName.startsWith("renewal_auto_") || fileName.length() < 26) return null;
+        String digits = fileName.substring(13, 21);
+        if (!digits.matches("\\d{8}")) return null;
+        // Prefer ddMMyyyy (e.g. 16122026); fall back to legacy yyyyMMdd (e.g. 20261216) for older backups.
+        try {
+            int last4 = Integer.parseInt(digits.substring(4, 8));
+            if (last4 >= 1900 && last4 <= 2999) return LocalDate.parse(digits, BACKUP_DATE_FMT);
+        } catch (Exception ignored) { }
+        try {
+            return LocalDate.parse(digits, DateTimeFormatter.BASIC_ISO_DATE);
+        } catch (Exception ignored) { return null; }
+    }
+
+    private static void pruneAutoBackups(Path folder, int keep) throws IOException {
+        List<Path> files = new ArrayList<>();
+        try (var ds = Files.newDirectoryStream(folder, "renewal_auto_*.json")) { for (Path p : ds) files.add(p); }
+        files.sort(Comparator.comparing((Path p) -> {
+            LocalDate d = parseBackupDate(p.getFileName().toString());
+            return d != null ? d : LocalDate.MIN;
+        }).thenComparing(p -> p.getFileName().toString()));
+        for (int i = 0; i < files.size() - keep; i++) {
+            try { Files.deleteIfExists(files.get(i)); } catch (IOException ignored) { }
+        }
+    }
+
+    /** One backup file per day (ddMMyyyy). Returns the file, or null if nothing was done. */
     public Path runAutoBackup(boolean overwrite, boolean force) {
         boolean enabled;
         Path folder;
@@ -267,7 +295,7 @@ public final class Store {
             keep = backupKeep();
             second = get("auto_backup_dir2", "").trim();
         }
-        Path path = folder.resolve("renewal_auto_" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + ".json");
+        Path path = folder.resolve("renewal_auto_" + LocalDate.now().format(BACKUP_DATE_FMT) + ".json");
         synchronized (backupLock) {
             try {
                 Files.createDirectories(folder);
@@ -276,20 +304,14 @@ public final class Store {
                 Path tmp = folder.resolve(path.getFileName() + ".tmp");
                 Files.writeString(tmp, json, StandardCharsets.UTF_8);
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
-                List<String> names = new ArrayList<>();
-                try (var ds = Files.newDirectoryStream(folder, "renewal_auto_*.json")) { for (Path p : ds) names.add(p.getFileName().toString()); }
-                Collections.sort(names);
-                for (int i = 0; i < names.size() - keep; i++) { try { Files.deleteIfExists(folder.resolve(names.get(i))); } catch (IOException ignored) { } }
+                pruneAutoBackups(folder, keep);
                 String secondError = "";
                 if (!second.isEmpty()) {
                     try {
                         Path f2 = Paths.get(second);
                         Files.createDirectories(f2);
                         Files.copy(path, f2.resolve(path.getFileName()), StandardCopyOption.REPLACE_EXISTING);
-                        List<String> n2 = new ArrayList<>();
-                        try (var ds = Files.newDirectoryStream(f2, "renewal_auto_*.json")) { for (Path p : ds) n2.add(p.getFileName().toString()); }
-                        Collections.sort(n2);
-                        for (int i = 0; i < n2.size() - keep; i++) { try { Files.deleteIfExists(f2.resolve(n2.get(i))); } catch (IOException ignored) { } }
+                        pruneAutoBackups(f2, keep);
                     } catch (IOException | RuntimeException e2) { secondError = "Second folder: " + e2.getMessage(); }
                 }
                 String stamp = OffsetDateTime.now().withNano(0).toString();
@@ -319,11 +341,14 @@ public final class Store {
         if (!Files.isDirectory(folder)) return out;
         List<Path> files = new ArrayList<>();
         try (var ds = Files.newDirectoryStream(folder, "renewal_auto_*.json")) { for (Path p : ds) files.add(p); } catch (IOException e) { return out; }
-        files.sort(Comparator.comparing((Path p) -> p.getFileName().toString()).reversed());
+        files.sort(Comparator.comparing((Path p) -> {
+            LocalDate d = parseBackupDate(p.getFileName().toString());
+            return d != null ? d : LocalDate.MIN;
+        }).reversed());
         for (Path p : files) {
-            String n = p.getFileName().toString();
+            LocalDate d = parseBackupDate(p.getFileName().toString());
+            if (d == null) continue;
             try {
-                LocalDate d = LocalDate.parse(n.substring(13, 21), DateTimeFormatter.BASIC_ISO_DATE);
                 Integer count = null;
                 try { count = Json.asList(Json.asMap(Json.parse(Files.readString(p))).get("students")).size(); } catch (Exception ignored) { }
                 out.add(new BackupInfo(p, d.format(DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Util.EN)), Files.size(p), count));
