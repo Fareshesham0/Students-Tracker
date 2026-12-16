@@ -634,7 +634,6 @@ public class DataDialogs {
         d.add(Ui.pad(sp, 14, 18, 0, 18), BorderLayout.CENTER);
         JPanel south = Ui.panel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         south.setBorder(BorderFactory.createEmptyBorder(8, 18, 14, 18));
-        if (!ready.isEmpty()) south.add(Ui.button("Start these renewals", Ui.Kind.PRIMARY, () -> { d.dispose(); app.startDueRenewals(); }));
         south.add(Ui.button("Close", d::dispose));
         d.add(south, BorderLayout.SOUTH);
         d.setVisible(true);

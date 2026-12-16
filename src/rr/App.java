@@ -198,7 +198,7 @@ public final class App {
         JPanel row2 = Ui.panel(new Ui.WrapLayout(FlowLayout.LEFT, Theme.px(8), Theme.px(4)));
         draftBtn = Ui.button("Draft email", this::draftEmail);
         notifyBtn = Ui.button("Enable daily notifications", this::toggleNotifications);
-        row2.add(Ui.group("Email and reminders", draftBtn, Ui.button("Email templates", () -> Dialogs.templates(this)), Ui.button("Reminder timing", () -> Dialogs.timing(this)), Ui.button("Start due renewals", this::startDueRenewals), notifyBtn));
+        row2.add(Ui.group("Email and reminders", draftBtn, Ui.button("Email templates", () -> Dialogs.templates(this)), Ui.button("Reminder timing", () -> Dialogs.timing(this)), notifyBtn));
         backupNotice = Ui.label(" ", Font.PLAIN, 11f, MUTED);
         row2.add(Ui.group("Data", Ui.button("Reports", () -> Dialogs.reports(this)), Ui.button("Back up", () -> Dialogs.backupNow(this)), Ui.button("Auto backup", () -> Dialogs.backupSettings(this)), Ui.button("Restore", () -> Dialogs.restoreList(this)), backupNotice));
         searchField = Ui.field("", 18);
@@ -1105,30 +1105,6 @@ public final class App {
                 SwingUtilities.invokeLater(() -> Ui.error(frame, "Couldn't save the PDF", "The PDF wasn't saved to:\n" + out + "\n\n" + e.getMessage() + "\n\nIf the file is open in another program, close it and try again."));
             }
         }, "pdf-export").start();
-    }
-
-    /** Moves every "Not yet" student whose reminder date has arrived to "Waiting for documents". */
-    void startDueRenewals() {
-        LocalDate today = LocalDate.now();
-        int months = store.reminderMonths();
-        List<Student> ready = new ArrayList<>();
-        for (Student s : store.active()) if (Util.readyToStart(s, months, today)) ready.add(s);
-        if (ready.isEmpty()) { Ui.info(frame, "Nothing to start", "No \"Not yet\" student has reached their reminder date. When a student's visa reminder date arrives, they can be moved to \"Waiting for documents\" here."); return; }
-        StringBuilder names = new StringBuilder();
-        for (int i = 0; i < Math.min(8, ready.size()); i++) names.append("\n  \u2022 ").append(ready.get(i).name);
-        if (ready.size() > 8) names.append("\n  and ").append(ready.size() - 8).append(" more");
-        if (!Ui.confirm(frame, "Start due renewals", "Move " + Util.plural(ready.size(), "student") + " from \"Not yet\" to \"Waiting for documents\"?" + names)) return;
-        List<Store.UndoItem> undo = new ArrayList<>();
-        for (Student s0 : ready) {
-            Student s = store.find(s0.id);
-            if (s == null) continue;
-            undo.add(new Store.UndoItem(s.id, s.copy()));
-            String old = s.renewalStatus;
-            s.applyStatusFlags("Waiting for documents");
-            store.record(s, "Renewal status", old, "Waiting for documents");
-        }
-        setUndo(undo); boolean saved = saveStore(); refresh();
-        if (saved) showSaved(Util.plural(undo.size(), "student") + " moved to Waiting for documents \u00b7 undo is available");
     }
 
     private void checkNotificationsOnOpen() {
