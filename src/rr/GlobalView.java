@@ -189,8 +189,8 @@ public final class GlobalView extends JPanel {
             }
         }
 
-        if (availCenter >= Theme.px(220)) {
-            int urgentW = Math.min(Theme.px(360), availCenter);
+        if (availCenter >= Theme.px(250)) {
+            int urgentW = Math.min(Theme.px(420), availCenter);
             urgentCard.setPreferredSize(new Dimension(urgentW, Theme.px(142)));
             urgentCard.setVisible(!panelsHidden && !urgentDismissed && selectedCountryCode == null && urgentCard.getClientProperty("hasDue") == Boolean.TRUE);
         } else {
@@ -805,7 +805,7 @@ public final class GlobalView extends JPanel {
         GlassCard card = new GlassCard(16);
         card.setLayout(new BorderLayout(0, 6));
         card.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
-        card.setPreferredSize(new Dimension(Theme.px(360), Theme.px(142)));
+        card.setPreferredSize(new Dimension(Theme.px(420), Theme.px(142)));
 
         JPanel head = new TransparentPanel(new BorderLayout());
         head.add(leftLabel("MOST URGENT TODAY", Font.BOLD, 10.5f, hudMuted()), BorderLayout.WEST);
@@ -1174,13 +1174,14 @@ public final class GlobalView extends JPanel {
         JPanel info = new JPanel();
         info.setOpaque(false);
         info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
-        String displayName = s.name.length() > 21 ? s.name.substring(0, 20) + "…" : s.name;
-        JLabel nameLbl = leftLabel(displayName, Font.BOLD, 12f, hudText());
+        info.setMinimumSize(new Dimension(0, 0));
+        JLabel nameLbl = leftLabel(s.name, Font.BOLD, 12f, hudText());
+        nameLbl.setMinimumSize(new Dimension(0, 0));
         String statusText = Util.nz(s.renewalStatus).isEmpty() ? "Not yet" : s.renewalStatus;
         String extra = !Util.nz(s.studyStatus).isEmpty() ? s.studyStatus : Util.dmy(s.visaExpiry);
         String subText = statusText + (extra.isEmpty() ? "" : " · " + extra);
-        if (subText.length() > 26) subText = subText.substring(0, 25) + "…";
         JLabel subLbl = leftLabel(subText, Font.PLAIN, 10.5f, hudMuted());
+        subLbl.setMinimumSize(new Dimension(0, 0));
         info.add(nameLbl);
         info.add(subLbl);
 
@@ -1224,15 +1225,21 @@ public final class GlobalView extends JPanel {
 
     private JPanel buildUrgentRow(Student s, LocalDate today, int months) {
         JPanel row = new TransparentPanel(new BorderLayout(8, 0));
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, Theme.px(25)));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, Theme.px(26)));
         row.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
 
         boolean vSoon = Util.visaSoon(s, today);
         Color dotCol = vSoon ? COL_CRIT : COL_WARN;
-        String nameText = s.name.length() > 22 ? s.name.substring(0, 21) + "…" : s.name;
-        JLabel left = new JLabel("<html><span style='color:" + toHex(dotCol) + "'>●</span>&nbsp;&nbsp;" + escapeHtml(nameText) + "</html>");
-        left.setFont(font(Font.BOLD, 12f));
-        left.setForeground(hudText());
+
+        JLabel dot = new JLabel("●");
+        dot.setFont(font(Font.BOLD, 11f));
+        dot.setForeground(dotCol);
+
+        JLabel nameLbl = new JLabel(s.name);
+        nameLbl.setFont(font(Font.BOLD, 12f));
+        nameLbl.setForeground(hudText());
+        nameLbl.setMinimumSize(new Dimension(0, 0));
+        nameLbl.setToolTipText(s.name);
 
         String reason;
         String badge;
@@ -1252,7 +1259,7 @@ public final class GlobalView extends JPanel {
             badge = days > 0 ? days + "d ago" : "today";
         }
 
-        JPanel right = new TransparentPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel right = new TransparentPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         JLabel rLbl = new JLabel(reason);
         rLbl.setFont(font(Font.PLAIN, 11f));
         rLbl.setForeground(dotCol);
@@ -1265,7 +1272,8 @@ public final class GlobalView extends JPanel {
         right.add(rLbl);
         right.add(bLbl);
 
-        row.add(left, BorderLayout.WEST);
+        row.add(dot, BorderLayout.WEST);
+        row.add(nameLbl, BorderLayout.CENTER);
         row.add(right, BorderLayout.EAST);
         Ui.clickable(row, () -> app.showStudentInList(s));
         return row;
@@ -1288,8 +1296,9 @@ public final class GlobalView extends JPanel {
             row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 52));
             String cText = Util.cleanCountry(s.country).isEmpty() ? "(blank)" : Util.cleanCountry(s.country);
             JLabel left = Ui.label(s.name + (s.studentId.isEmpty() ? "" : "  ·  " + s.studentId), Font.BOLD, 13f, TEXT);
+            left.setMinimumSize(new Dimension(0, 0));
             JLabel right = Ui.label("Country: " + cText, Font.PLAIN, 12f, AMBER);
-            row.add(left, BorderLayout.WEST);
+            row.add(left, BorderLayout.CENTER);
             row.add(right, BorderLayout.EAST);
             Ui.clickable(row, () -> { d.dispose(); app.showStudentInList(s); });
             body.add(row);
