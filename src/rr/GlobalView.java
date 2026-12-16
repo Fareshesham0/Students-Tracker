@@ -99,6 +99,15 @@ public final class GlobalView extends JPanel {
         layers.add(buildHudOverlay(), JLayeredPane.PALETTE_LAYER);
         add(layers, BorderLayout.CENTER);
 
+        // Restore last saved map mode (2D / 3D) and panels visibility
+        if ("2d".equals(app.store.get("global_map_mode", "3d"))) {
+            globe.setFlatMode(true);
+            if (mapModeBtn != null) mapModeBtn.setText("3D Globe");
+        }
+        if ("1".equals(app.store.get("global_panels_hidden", "0"))) {
+            setPanelsHidden(true, false);
+        }
+
         // Adapt side/bottom HUD widths cleanly on smaller or 150%-scaled laptop screens
         addComponentListener(new ComponentAdapter() {
             @Override public void componentResized(ComponentEvent e) { adaptLayoutToWidth(getWidth()); }
@@ -190,6 +199,10 @@ public final class GlobalView extends JPanel {
     }
 
     private void setPanelsHidden(boolean hide) {
+        setPanelsHidden(hide, true);
+    }
+
+    private void setPanelsHidden(boolean hide, boolean persist) {
         panelsHidden = hide;
         if (panelsBtn != null) panelsBtn.setText(hide ? "Show panels" : "Hide panels");
         if (leftCardHost != null) leftCardHost.setVisible(!hide || selectedCountryCode != null);
@@ -197,6 +210,10 @@ public final class GlobalView extends JPanel {
         if (urgentCard != null) {
             if (hide) urgentCard.setVisible(false);
             else adaptLayoutToWidth(getWidth());
+        }
+        if (persist) {
+            app.store.set("global_panels_hidden", hide ? "1" : "0");
+            app.store.save();
         }
         revalidate();
         repaint();
@@ -313,6 +330,8 @@ public final class GlobalView extends JPanel {
             boolean flat = !globe.isFlatMode();
             globe.setFlatMode(flat);
             mapModeBtn.setText(flat ? "3D Globe" : "2D Map");
+            app.store.set("global_map_mode", flat ? "2d" : "3d");
+            app.store.save();
         }));
         mapModeBtn.setToolTipText("Switch between 3D Globe and 2D Flat World Map");
         panelsBtn = styleHudButton(Ui.button("Hide panels", () -> setPanelsHidden(!panelsHidden)));
