@@ -105,9 +105,13 @@ public final class CountryGeo {
         if (k.isEmpty()) return null;
         Info hit = BY_KEY.get(k);
         if (hit != null) return hit;
-        // Try stripping leading "the " or "republic of "
+        // Try stripping leading "the " or trailing " the" (ISO-3166 names like "United Kingdom ... (the)")
         if (k.startsWith("the ")) {
             hit = BY_KEY.get(k.substring(4));
+            if (hit != null) return hit;
+        }
+        if (k.endsWith(" the")) {
+            hit = BY_KEY.get(k.substring(0, k.length() - 4).trim());
             if (hit != null) return hit;
         }
         return null;
