@@ -1085,9 +1085,21 @@ public final class App {
         }, "toggle-notify").start();
     }
 
-    /** Saves the dashboard as a PDF for presenting, then opens it. */
+    /** Saves the dashboard as a PDF into a dedicated PDFs folder (auto-numbering copies on the same day), then opens it. */
     void exportDashboardPdf() {
-        Path p = DataDialogs.saveFile(frame, "Save the dashboard as a PDF", "Students Tracker dashboard " + LocalDate.now() + ".pdf");
+        Path pdfDir = Paths.get("").toAbsolutePath().resolve("PDFs");
+        try { Files.createDirectories(pdfDir); }
+        catch (Exception ex) {
+            pdfDir = Paths.get(System.getProperty("user.home"), "Documents", "Students Tracker PDFs");
+            try { Files.createDirectories(pdfDir); } catch (Exception ignored) { }
+        }
+        String base = "Students Tracker dashboard " + LocalDate.now();
+        String defaultName = base + ".pdf";
+        int copy = 1;
+        while (Files.exists(pdfDir.resolve(defaultName))) {
+            defaultName = base + " (" + copy++ + ").pdf";
+        }
+        Path p = DataDialogs.saveFile(frame, "Save the dashboard as a PDF", pdfDir, defaultName);
         if (p == null) return;
         String name = p.getFileName().toString();
         if (!name.toLowerCase(Locale.ROOT).endsWith(".pdf")) p = p.resolveSibling(name + ".pdf");

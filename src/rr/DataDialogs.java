@@ -22,8 +22,13 @@ public class DataDialogs {
     }
 
     static Path saveFile(Component parent, String title, String defaultName) {
+        return saveFile(parent, title, null, defaultName);
+    }
+
+    static Path saveFile(Component parent, String title, Path initialDir, String defaultName) {
         Window w = Ui.windowOf(parent);
         FileDialog fd = w instanceof Frame f ? new FileDialog(f, title, FileDialog.SAVE) : new FileDialog((Dialog) w, title, FileDialog.SAVE);
+        if (initialDir != null) fd.setDirectory(initialDir.toAbsolutePath().toString());
         fd.setFile(defaultName);
         fd.setVisible(true);
         if (fd.getFile() == null) return null;
