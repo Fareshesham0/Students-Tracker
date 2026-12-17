@@ -542,7 +542,7 @@ public final class GlobalView extends JPanel {
             BorderFactory.createMatteBorder(0, 0, 1, 0, dark ? new Color(143, 165, 204, 120) : new Color(83, 104, 128, 120)),
             BorderFactory.createEmptyBorder(2, 0, 4, 0)));
         openDueBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
-        openDueBtn.addActionListener(e -> app.showList("Today", null, null));
+        openDueBtn.addActionListener(e -> app.showList("Due today", null, null));
 
         unmappedPill = new GlassCard(14);
         unmappedPill.setLayout(new BorderLayout());
@@ -644,6 +644,7 @@ public final class GlobalView extends JPanel {
         titleRow.setOpaque(false);
         titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         drawerCountryName = new JLabel("Country");
+        drawerCountryName.putClientProperty("html.disable", Boolean.TRUE);
         drawerCountryName.setFont(font(Font.BOLD, 22f));
         drawerCountryName.setForeground(hudText());
 
@@ -832,7 +833,7 @@ public final class GlobalView extends JPanel {
         seeAllDueBtn.setHorizontalAlignment(SwingConstants.LEFT);
         seeAllDueBtn.setBorder(BorderFactory.createEmptyBorder(2, 0, 0, 0));
         seeAllDueBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        seeAllDueBtn.addActionListener(e -> app.showList("Today", null, null));
+        seeAllDueBtn.addActionListener(e -> app.showList("Due today", null, null));
         card.add(seeAllDueBtn, BorderLayout.SOUTH);
         return card;
     }
@@ -1176,11 +1177,13 @@ public final class GlobalView extends JPanel {
         info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
         info.setMinimumSize(new Dimension(0, 0));
         JLabel nameLbl = leftLabel(s.name, Font.BOLD, 12f, hudText());
+        nameLbl.putClientProperty("html.disable", Boolean.TRUE);
         nameLbl.setMinimumSize(new Dimension(0, 0));
         String statusText = Util.nz(s.renewalStatus).isEmpty() ? "Not yet" : s.renewalStatus;
         String extra = !Util.nz(s.studyStatus).isEmpty() ? s.studyStatus : Util.dmy(s.visaExpiry);
         String subText = statusText + (extra.isEmpty() ? "" : " · " + extra);
         JLabel subLbl = leftLabel(subText, Font.PLAIN, 10.5f, hudMuted());
+        subLbl.putClientProperty("html.disable", Boolean.TRUE);
         subLbl.setMinimumSize(new Dimension(0, 0));
         info.add(nameLbl);
         info.add(subLbl);
@@ -1235,7 +1238,14 @@ public final class GlobalView extends JPanel {
         dot.setFont(font(Font.BOLD, 11f));
         dot.setForeground(dotCol);
 
-        JLabel nameLbl = new JLabel(s.name);
+        JLabel nameLbl = new JLabel(s.name) {
+            @Override public JToolTip createToolTip() {
+                JToolTip tip = super.createToolTip();
+                tip.putClientProperty("html.disable", Boolean.TRUE);
+                return tip;
+            }
+        };
+        nameLbl.putClientProperty("html.disable", Boolean.TRUE);
         nameLbl.setFont(font(Font.BOLD, 12f));
         nameLbl.setForeground(hudText());
         nameLbl.setMinimumSize(new Dimension(0, 0));
@@ -1296,8 +1306,10 @@ public final class GlobalView extends JPanel {
             row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 52));
             String cText = Util.cleanCountry(s.country).isEmpty() ? "(blank)" : Util.cleanCountry(s.country);
             JLabel left = Ui.label(s.name + (s.studentId.isEmpty() ? "" : "  ·  " + s.studentId), Font.BOLD, 13f, TEXT);
+            left.putClientProperty("html.disable", Boolean.TRUE);
             left.setMinimumSize(new Dimension(0, 0));
             JLabel right = Ui.label("Country: " + cText, Font.PLAIN, 12f, AMBER);
+            right.putClientProperty("html.disable", Boolean.TRUE);
             row.add(left, BorderLayout.CENTER);
             row.add(right, BorderLayout.EAST);
             Ui.clickable(row, () -> { d.dispose(); app.showStudentInList(s); });

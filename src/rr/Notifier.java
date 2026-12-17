@@ -120,7 +120,12 @@ public final class Notifier {
 
     /** Daily check: notify once per day when visa emails are due, visas are close, or renewals are ready to start. Returns the message shown (or "" if none). */
     public static String runCheck(Store store) {
+        if (store.loadFailed) return "";
         String today = LocalDate.now().toString();
+        Path stampFile = store.dir.resolve("last_notification_date.txt");
+        try {
+            if (Files.exists(stampFile) && today.equals(Files.readString(stampFile, java.nio.charset.StandardCharsets.UTF_8).trim())) return "";
+        } catch (IOException ignored) { }
         if (today.equals(store.get("last_notification_date", ""))) return "";
         int months = store.reminderMonths(), visaDue = 0, soon = 0, ready = 0;
         LocalDate now = LocalDate.now();
@@ -132,8 +137,10 @@ public final class Notifier {
         String message = dueSummary(visaDue, soon, ready);
         boolean ok = message.isEmpty() || toast("Students Tracker", message);
         if (ok) {
-            store.set("last_notification_date", today);
-            store.save();
+            try {
+                Files.createDirectories(store.dir);
+                Files.writeString(stampFile, today, java.nio.charset.StandardCharsets.UTF_8);
+            } catch (IOException ignored) { }
         }
         return ok ? message : "";
     }

@@ -64,7 +64,16 @@ public final class Dialogs extends DataDialogs {
         Runnable save = () -> {
             String nm = name.getText().trim();
             if (nm.isEmpty()) { Ui.error(d, "Missing name", "Please enter a student name."); return; }
-            String v = Util.parseDate(visa.getText().trim()), pe = Util.parseDate(pexp.getText().trim());
+            String rawVisa = visa.getText().trim(), rawPass = pexp.getText().trim();
+            String v = Util.parseDate(rawVisa), pe = Util.parseDate(rawPass);
+            if (!rawVisa.isEmpty() && Util.asDate(v) == null) {
+                Ui.error(d, "Invalid visa expiry date", "Could not read '" + rawVisa + "' as a valid date.\nUse a format like 15/06/2027 or 2027-06-15.");
+                return;
+            }
+            if (!rawPass.isEmpty() && Util.asDate(pe) == null) {
+                Ui.error(d, "Invalid passport expiry date", "Could not read '" + rawPass + "' as a valid date.\nUse a format like 15/06/2029 or 2029-06-15.");
+                return;
+            }
             String countryText = app.canonicalCountry(String.valueOf(country.getEditor().getItem() == null ? "" : country.getEditor().getItem()));
             Student before = rec != null ? rec.copy() : null;
             Student t = rec != null ? rec : new Student();
@@ -523,21 +532,27 @@ public final class Dialogs extends DataDialogs {
                 if (targets.size() > 8 && !Ui.confirm(d, "Open many drafts?", "This will open " + targets.size() + " email windows. Continue?")) return;
                 urls = Mail.separateDrafts(targets, ccList, t, months);
             }
-            int marked = 0;
-            boolean saved = true;
-            if (mark.isSelected()) {
-                List<Store.UndoItem> undo = new ArrayList<>();
-                for (Student r : targets) { Student s = st.find(r.id); if (s != null && !s.emailSent) { undo.add(new Store.UndoItem(s.id, s.copy())); app.markSent(s); marked++; } }
-                if (!undo.isEmpty()) app.setUndo(undo);
-                saved = app.saveStore();
-            }
-            int finalMarked = marked;
-            Mail.open(urls, err -> SwingUtilities.invokeLater(() -> Ui.error(app.frame, "Couldn't open email draft",
-                "Your email app could not be opened.\n\n" + err + (finalMarked > 0 ? "\n\nNote: " + finalMarked + " student(s) were marked as sent — click Undo if needed." : ""))));
+            boolean shouldMark = mark.isSelected();
+            Mail.open(urls,
+                () -> SwingUtilities.invokeLater(() -> {
+                    if (shouldMark) {
+                        int marked = 0;
+                        List<Store.UndoItem> undo = new ArrayList<>();
+                        for (Student r : targets) {
+                            Student s = st.find(r.id);
+                            if (s != null && !s.emailSent) { undo.add(new Store.UndoItem(s.id, s.copy())); app.markSent(s); marked++; }
+                        }
+                        if (!undo.isEmpty()) app.setUndo(undo);
+                        boolean saved = app.saveStore();
+                        app.refresh();
+                        if (saved && marked > 0) app.showSaved(marked + " student(s) marked as sent · undo is available");
+                    }
+                }),
+                err -> SwingUtilities.invokeLater(() -> Ui.error(app.frame, "Couldn't open email draft",
+                    "Your email app could not be opened.\n\n" + err + (shouldMark ? "\n\nNo students were marked as sent." : ""))));
             app.clearTicks();
             d.dispose();
             app.refresh();
-            if (saved && marked > 0) app.showSaved(marked + " student(s) marked as sent · undo is available");
         }));
         d.setVisible(true);
     }

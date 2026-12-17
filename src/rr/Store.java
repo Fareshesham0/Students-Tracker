@@ -22,6 +22,7 @@ public final class Store {
     private final Object backupLock = new Object();
     private int nextId = 1;
     public String loadWarning = "";
+    public boolean loadFailed = false;
 
     public static Path defaultDir() {
         String override = System.getProperty("rr.data");
@@ -43,9 +44,16 @@ public final class Store {
         if (!Files.exists(file)) return;
         try {
             readFrom(Files.readString(file, StandardCharsets.UTF_8));
-        } catch (Exception e) {
-            loadWarning = "The data file could not be read (" + e.getMessage() + "). A copy was kept next to it.";
-            try { Files.copy(file, dir.resolve("renewal_data_unreadable_" + stamp() + ".json")); } catch (IOException ignored) { }
+        } catch (Exception | StackOverflowError e) {
+            loadFailed = true;
+            String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            String copyNote = "";
+            try {
+                Path copy = dir.resolve("renewal_data_unreadable_" + stamp() + ".json");
+                Files.copy(file, copy);
+                copyNote = " A copy was kept at " + copy.getFileName() + ".";
+            } catch (IOException ignored) { }
+            loadWarning = "The data file could not be read (" + msg + "). Saving is paused to protect your data." + copyNote;
         }
     }
 
@@ -59,17 +67,25 @@ public final class Store {
         Map<String, String> newSettings = new LinkedHashMap<>();
         for (Object o : Json.asList(root.get("students"))) newStudents.add(Student.fromMap(Json.asMap(o)));
         for (Object o : Json.asList(root.get("history"))) {
-            Map<String, Object> m = Json.asMap(o);
-            newHistory.add(new History((int) Long.parseLong(Json.str(m.getOrDefault("student", "0"))), Json.str(m.get("name")), Json.str(m.get("number")), Json.str(m.get("at")), Json.str(m.get("field")), Json.str(m.get("old")), Json.str(m.get("new"))));
+            try {
+                Map<String, Object> m = Json.asMap(o);
+                int sid = Math.toIntExact(Long.parseLong(Json.str(m.getOrDefault("student", "0"))));
+                newHistory.add(new History(sid, Json.str(m.get("name")), Json.str(m.get("number")), Json.str(m.get("at")), Json.str(m.get("field")), Json.str(m.get("old")), Json.str(m.get("new"))));
+            } catch (Exception ignored) { }
         }
         for (Object o : Json.asList(root.get("notes"))) {
-            Map<String, Object> m = Json.asMap(o);
-            newNotes.add(new Note((int) Long.parseLong(Json.str(m.getOrDefault("student", "0"))), Json.str(m.get("at")), Json.str(m.get("note"))));
+            try {
+                Map<String, Object> m = Json.asMap(o);
+                int sid = Math.toIntExact(Long.parseLong(Json.str(m.getOrDefault("student", "0"))));
+                newNotes.add(new Note(sid, Json.str(m.get("at")), Json.str(m.get("note"))));
+            } catch (Exception ignored) { }
         }
         for (Map.Entry<String, Object> e : Json.asMap(root.get("settings")).entrySet()) newSettings.put(e.getKey(), Json.str(e.getValue()));
         int max = 0;
         for (Student s : newStudents) max = Math.max(max, s.id);
-        int newNextId = Math.max(max + 1, (int) Long.parseLong(Json.str(root.getOrDefault("next_id", "1"))));
+        int parsedNextId = 1;
+        try { parsedNextId = Math.toIntExact(Long.parseLong(Json.str(root.getOrDefault("next_id", "1")))); } catch (Exception ignored) { }
+        int newNextId = Math.max(max + 1, parsedNextId);
         return new ParsedData(newStudents, newHistory, newNotes, newSettings, newNextId);
     }
 
@@ -114,6 +130,10 @@ public final class Store {
 
     /** Writes the data file safely (temporary file first, then rename). Returns true on success. */
     public synchronized boolean save() {
+        if (loadFailed) {
+            lastSaveError = "Data file failed to load; saving is blocked so existing data is not overwritten.";
+            return false;
+        }
         try {
             Files.createDirectories(dir);
             Path tmp = dir.resolve("renewal_data.json.tmp");
@@ -248,9 +268,17 @@ public final class Store {
 
     // ---------- backups ----------
     public synchronized boolean autoBackupEnabled() { return get("auto_backup_enabled", "1").equals("1"); }
+    /** Rejects UNC network share paths like \\server\share for safety. */
+    public static boolean isUncPath(String raw) {
+        if (raw == null) return false;
+        String t = raw.trim();
+        return t.startsWith("\\\\") || t.startsWith("//");
+    }
+
     public synchronized Path backupFolder() {
-        String f = get("auto_backup_dir", "");
-        return f.isBlank() ? dir.resolve("backups") : Paths.get(f);
+        String f = get("auto_backup_dir", "").trim();
+        if (f.isBlank() || isUncPath(f)) return dir.resolve("backups");
+        return Paths.get(f);
     }
     public synchronized int backupKeep() { return getInt("auto_backup_keep", 14, 1, 365); }
 
@@ -272,11 +300,13 @@ public final class Store {
 
     private static void pruneAutoBackups(Path folder, int keep) throws IOException {
         List<Path> files = new ArrayList<>();
-        try (var ds = Files.newDirectoryStream(folder, "renewal_auto_*.json")) { for (Path p : ds) files.add(p); }
-        files.sort(Comparator.comparing((Path p) -> {
-            LocalDate d = parseBackupDate(p.getFileName().toString());
-            return d != null ? d : LocalDate.MIN;
-        }).thenComparing(p -> p.getFileName().toString()));
+        try (var ds = Files.newDirectoryStream(folder, "renewal_auto_*.json")) {
+            for (Path p : ds) {
+                if (parseBackupDate(p.getFileName().toString()) != null) files.add(p);
+            }
+        }
+        files.sort(Comparator.comparing((Path p) -> parseBackupDate(p.getFileName().toString()))
+            .thenComparing(p -> p.getFileName().toString()));
         for (int i = 0; i < files.size() - keep; i++) {
             try { Files.deleteIfExists(files.get(i)); } catch (IOException ignored) { }
         }
@@ -289,11 +319,13 @@ public final class Store {
         int keep;
         String second;
         synchronized (this) {
+            if (loadFailed) return null;
             enabled = autoBackupEnabled();
             if (!enabled && !force) return null;
             folder = backupFolder();
             keep = backupKeep();
             second = get("auto_backup_dir2", "").trim();
+            if (isUncPath(second)) second = "";
         }
         Path path = folder.resolve("renewal_auto_" + LocalDate.now().format(BACKUP_DATE_FMT) + ".json");
         synchronized (backupLock) {
@@ -357,7 +389,13 @@ public final class Store {
         return out;
     }
 
-    /** Replaces everything with the backup after saving a safety copy. Throws if the file is not a valid backup. */
+    private static final Set<String> SAFE_RESTORE_SETTINGS = Set.of(
+        "visa_reminder_months", "email_templates", "uni_name", "uni_city",
+        "uni_email_label", "uni_lat", "uni_lng", "font_size",
+        "global_map_mode", "global_panels_hidden"
+    );
+
+    /** Replaces everything with the backup after saving a safety copy. Only safe allow-listed settings are restored (never folder paths). */
     public synchronized Path restoreFrom(Path backup) throws IOException {
         String text = Files.readString(backup, StandardCharsets.UTF_8);
         ParsedData parsed;
@@ -365,15 +403,31 @@ public final class Store {
             Map<String, Object> root = Json.asMap(Json.parse(text));
             if (!(root.get("students") instanceof List)) throw new IOException("This file doesn't look like a valid renewal app backup.");
             parsed = parseData(text);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | StackOverflowError e) {
             throw new IOException("This file doesn't look like a valid renewal app backup.", e);
         }
+        String prevJson = toJson();
+        ParsedData prevSnapshot = new ParsedData(
+            new ArrayList<>(students), new ArrayList<>(history), new ArrayList<>(notes),
+            new LinkedHashMap<>(settings), nextId);
+        boolean prevLoadFailed = loadFailed;
+
         Path safety = dir.resolve("renewal_backup_before_restore_" + stamp() + ".json");
-        Files.writeString(safety, toJson(), StandardCharsets.UTF_8);
-        String theme = get("theme", "light");
-        applyData(parsed);
-        set("theme", theme);
-        save();
+        Files.writeString(safety, prevJson, StandardCharsets.UTF_8);
+
+        // Keep local machine settings (backup folders, theme, notification task) and only apply safe allow-listed settings from backup
+        Map<String, String> mergedSettings = new LinkedHashMap<>(settings);
+        for (Map.Entry<String, String> e : parsed.settings().entrySet()) {
+            if (SAFE_RESTORE_SETTINGS.contains(e.getKey())) mergedSettings.put(e.getKey(), e.getValue());
+        }
+        ParsedData safeData = new ParsedData(parsed.students(), parsed.history(), parsed.notes(), mergedSettings, parsed.nextId());
+        loadFailed = false;
+        applyData(safeData);
+        if (!save()) {
+            applyData(prevSnapshot);
+            loadFailed = prevLoadFailed;
+            throw new IOException("Could not save restored data: " + lastSaveError);
+        }
         return safety;
     }
 }

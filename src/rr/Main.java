@@ -57,8 +57,9 @@ public final class Main {
         Path dataDir = Store.defaultDir();
         installCrashLogger(dataDir);
         if (args.length > 0 && args[0].equals("--notify-check")) {
+            if (!acquireInstanceLock(dataDir)) System.exit(0);
             Store store = new Store(dataDir);
-            Notifier.runCheck(store);
+            if (!store.loadFailed) Notifier.runCheck(store);
             System.exit(0);
         }
         if (!acquireInstanceLock(dataDir)) {

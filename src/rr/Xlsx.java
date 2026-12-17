@@ -103,8 +103,12 @@ public final class Xlsx {
                 for (Element c : kids(row, "c")) {
                     String ref = c.getAttribute("r");
                     int col = 0;
-                    for (int i = 0; i < ref.length() && Character.isLetter(ref.charAt(i)); i++) col = col * 26 + (Character.toUpperCase(ref.charAt(i)) - 64);
+                    for (int i = 0; i < ref.length() && Character.isLetter(ref.charAt(i)); i++) {
+                        col = col * 26 + (Character.toUpperCase(ref.charAt(i)) - 64);
+                        if (col > 16384) throw new IOException("Spreadsheet has too many columns (exceeds Excel maximum XFD).");
+                    }
                     if (col == 0) col = vals.size() + 1;
+                    if (col > 16384) throw new IOException("Spreadsheet has too many columns (exceeds Excel maximum XFD).");
                     while (vals.size() < col) vals.add("");
                     String type = c.getAttribute("t");
                     String value = "";

@@ -293,7 +293,9 @@ public final class Dashboard extends JPanel {
             row.setBackground(CARD);
             row.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 8));
             JPanel l = new JPanel(); l.setLayout(new BoxLayout(l, BoxLayout.Y_AXIS)); l.setOpaque(false);
-            Ui.addAll(l, Ui.label(u.name(), Font.BOLD, 13f, TEXT), Ui.label(u.country().isEmpty() ? "Country not set" : u.country(), Font.PLAIN, 12f, MUTED));
+            JLabel uName = Ui.label(u.name(), Font.BOLD, 13f, TEXT); uName.putClientProperty("html.disable", Boolean.TRUE);
+            JLabel uCtry = Ui.label(u.country().isEmpty() ? "Country not set" : u.country(), Font.PLAIN, 12f, MUTED); uCtry.putClientProperty("html.disable", Boolean.TRUE);
+            Ui.addAll(l, uName, uCtry);
             JPanel r = new JPanel(); r.setLayout(new BoxLayout(r, BoxLayout.Y_AXIS)); r.setOpaque(false);
             long days = java.time.temporal.ChronoUnit.DAYS.between(today, u.d());
             JLabel date = Ui.label(Util.fmtDMY(u.d()), Font.BOLD, 13f, TEXT);

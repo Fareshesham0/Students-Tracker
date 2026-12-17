@@ -62,7 +62,7 @@ public final class Util {
         try { return v == null || v.isBlank() ? null : LocalDate.parse(v.trim()); } catch (DateTimeException e) { return null; }
     }
 
-    private static final String[] DATE_FORMATS = {"uuuu-M-d", "d/M/uuuu", "M/d/uuuu", "d-M-uuuu", "M-d-uuuu", "d MMM uuuu", "MMM d, uuuu", "MMMM d, uuuu", "d MMMM uuuu", "d/M/uu", "M/d/uu", "d-M-uu", "M-d-uu"};
+    private static final String[] DATE_FORMATS = {"uuuu-M-d", "uuuu/M/d", "d/M/uuuu", "M/d/uuuu", "d-M-uuuu", "M-d-uuuu", "d MMM uuuu", "MMM d, uuuu", "MMMM d, uuuu", "d MMMM uuuu", "d/M/uu", "M/d/uu", "d-M-uu", "M-d-uu"};
 
     /** Turns many date spellings (and Excel serial numbers) into yyyy-MM-dd. Unknown text is returned unchanged. */
     public static String parseDate(String value) {
@@ -74,7 +74,8 @@ public final class Util {
                 if (serial > 20000 && serial < 80000) return LocalDate.of(1899, 12, 30).plusDays((long) serial).toString();
             } catch (NumberFormatException ignored) { }
         }
-        if (s.length() > 10 && s.matches("\\d{4}-\\d{2}-\\d{2}[T ].*")) s = s.substring(0, 10);
+        if (s.length() > 10 && s.matches("\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}[T ]\\d{1,2}:\\d{2}.*")) s = s.replaceFirst("[T ]\\d{1,2}:\\d{2}.*", "");
+        else if (s.matches("\\d{1,2}[-/]\\d{1,2}[-/]\\d{2,4} \\d{1,2}:\\d{2}.*")) s = s.replaceFirst(" \\d{1,2}:\\d{2}.*", "");
         for (String f : DATE_FORMATS) {
             try {
                 DateTimeFormatter df = new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(f).toFormatter(EN).withResolverStyle(ResolverStyle.STRICT);
@@ -185,12 +186,16 @@ public final class Util {
         return out;
     }
 
-    /** Prevents spreadsheet apps from running text cells starting with =, +, -, or @ as formulas. */
+    /** Prevents spreadsheet apps from running text cells starting with =, +, -, @, tab, or carriage return as formulas. */
     public static String safeCell(String s) {
         if (s == null || s.isEmpty()) return "";
-        char c = s.charAt(0);
+        char c0 = s.charAt(0);
+        if (c0 == '\t' || c0 == '\r' || c0 == '\n') return "'" + s;
+        String trimmed = s.stripLeading();
+        if (trimmed.isEmpty()) return s;
+        char c = trimmed.charAt(0);
         if (c == '=' || c == '+' || c == '-' || c == '@') {
-            if (c == '-' && s.matches("-\\d+(\\.\\d+)?")) return s;
+            if (c0 == '-' && s.matches("-\\d+(\\.\\d+)?")) return s;
             return "'" + s;
         }
         return s;
@@ -202,8 +207,28 @@ public final class Util {
         return s;
     }
 
+    private static char detectCsvDelimiter(String text) {
+        int commas = 0, semis = 0, tabs = 0;
+        boolean q = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '"') q = !q;
+            else if (!q) {
+                if (c == '\n' || c == '\r') {
+                    if (commas + semis + tabs > 0) break;
+                } else if (c == ',') commas++;
+                else if (c == ';') semis++;
+                else if (c == '\t') tabs++;
+            }
+        }
+        if (semis > commas && semis >= tabs) return ';';
+        if (tabs > commas && tabs > semis) return '\t';
+        return ',';
+    }
+
     public static List<List<String>> parseCsv(String text) {
         if (text.startsWith("\uFEFF")) text = text.substring(1);
+        char delim = detectCsvDelimiter(text);
         List<List<String>> rows = new ArrayList<>();
         List<String> row = new ArrayList<>();
         StringBuilder cell = new StringBuilder();
@@ -215,7 +240,7 @@ public final class Util {
                     if (i + 1 < text.length() && text.charAt(i + 1) == '"') { cell.append('"'); i++; } else quoted = false;
                 } else cell.append(c);
             } else if (c == '"') quoted = true;
-            else if (c == ',') { row.add(cell.toString()); cell.setLength(0); }
+            else if (c == delim) { row.add(cell.toString()); cell.setLength(0); }
             else if (c == '\n' || c == '\r') {
                 if (c == '\r' && i + 1 < text.length() && text.charAt(i + 1) == '\n') i++;
                 row.add(cell.toString()); cell.setLength(0);

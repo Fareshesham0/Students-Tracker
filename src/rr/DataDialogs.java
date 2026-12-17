@@ -148,7 +148,7 @@ public class DataDialogs {
         List<Student> expiring = new ArrayList<>(), pending = new ArrayList<>(), passports = new ArrayList<>(), toSend = new ArrayList<>();
         for (Student s : active) {
             LocalDate v = Util.asDate(s.visaExpiry);
-            if (v != null && v.getYear() == year && v.getMonthValue() == month) expiring.add(s);
+            if (!Util.complete(s) && v != null && v.getYear() == year && v.getMonthValue() == month) expiring.add(s);
             if (!Util.complete(s)) pending.add(s);
             if (Util.passportSoon(s, today)) passports.add(s);
             if (Util.emailDue(s, months, today)) toSend.add(s);
@@ -366,9 +366,14 @@ public class DataDialogs {
             Ui.wrap(last.isEmpty() ? "No automatic backup yet." : "Last automatic backup: " + last.replace('T', ' ').substring(0, Math.min(16, last.length())), 520, 13f, MUTED));
         if (!err.isEmpty()) Ui.addAll(c, Ui.gap(2), Ui.wrap("Last problem: " + err, 520, 12f, c("#a8323e")));
         java.util.function.Supplier<Boolean> save = () -> {
+            String f1 = folder.getText().trim(), f2 = folder2.getText().trim();
+            if (Store.isUncPath(f1) || Store.isUncPath(f2)) {
+                Ui.error(d, "Network share not allowed", "Please choose a local folder or synced drive path (not a \\\\server network path).");
+                return false;
+            }
             st.set("auto_backup_enabled", enabled.isSelected() ? "1" : "0");
-            st.set("auto_backup_dir", folder.getText().trim());
-            st.set("auto_backup_dir2", folder2.getText().trim());
+            st.set("auto_backup_dir", f1);
+            st.set("auto_backup_dir2", f2);
             st.set("auto_backup_keep", keep.getValue());
             return app.saveStore();
         };
@@ -411,6 +416,7 @@ public class DataDialogs {
         if (!Ui.confirm(app.frame, "Replace current student list?", "Restoring replaces the current student list and settings with the backup.\n\nA safety copy of the current list will be saved first in:\n" + app.store.dir)) return false;
         try {
             Path safety = app.store.restoreFrom(p);
+            app.clearUndo();
             app.refresh();
             Ui.info(app.frame, "Restore complete", "The backup is now loaded. Your previous data is kept here:\n" + safety);
             return true;
@@ -636,8 +642,8 @@ public class DataDialogs {
             if (!undo.isEmpty()) app.setUndo(undo);
             d.dispose();
             app.refresh();
-            if (!app.store.lastSaveError.isEmpty()) app.showSaveError();
-            else if (!undo.isEmpty()) app.showSaved("Import complete · undo is available");
+            if (!app.store.lastSaveError.isEmpty()) { app.showSaveError(); return; }
+            if (!undo.isEmpty()) app.showSaved("Import complete · undo is available");
             String msg = "Added " + res.added() + " new student record(s)." + (res.updated() > 0 ? "\nUpdated " + res.updated() + " existing student(s)." : "") + (res.renewalsStarted() > 0 ? "\nStarted the next renewal for " + res.renewalsStarted() + " student(s) with a new visa date." : "") + "\nSkipped " + (dup + res.skipped()) + " unchanged or duplicate row(s).";
             Ui.info(app.frame, "Import complete", msg);
         };

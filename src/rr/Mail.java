@@ -133,6 +133,11 @@ public final class Mail {
 
     /** Opens the drafts in the user's email app, reporting the first launch error if any. */
     public static void open(List<String> urls, java.util.function.Consumer<String> onError) {
+        open(urls, null, onError);
+    }
+
+    /** Opens the drafts in the user's email app, running onSuccess only when all drafts launch without error. */
+    public static void open(List<String> urls, Runnable onSuccess, java.util.function.Consumer<String> onError) {
         new Thread(() -> {
             if (!Desktop.isDesktopSupported()) {
                 if (onError != null) onError.accept("Opening an email app automatically isn't supported on this system.");
@@ -148,9 +153,10 @@ public final class Mail {
                         String msg = e.getMessage();
                         onError.accept(msg == null || msg.isBlank() ? e.getClass().getSimpleName() : msg);
                     }
-                    break;
+                    return;
                 }
             }
+            if (onSuccess != null) onSuccess.run();
         }, "open-drafts").start();
     }
 }

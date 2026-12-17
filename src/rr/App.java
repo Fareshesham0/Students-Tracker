@@ -441,6 +441,7 @@ public final class App {
         return switch (mode) {
             case "In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted" -> s.studyStatus.equals(mode);
             case "Today" -> emailDue;
+            case "Due today" -> emailDue || Util.readyToStart(s, months, today) || Util.visaSoon(s, today);
             case "Reminders due" -> emailDue;
             case "Upcoming reminders" -> !s.emailSent && !Util.finished(s) && !Util.complete(s) && due != null && due.isAfter(today);
             case "Not yet" -> s.renewalStatus.equals("Not yet");
@@ -826,6 +827,11 @@ public final class App {
 
     public void setUndo(Student before) { setUndo(List.of(new Store.UndoItem(before.id, before.copy()))); }
 
+    public void clearUndo() {
+        lastUndo = null;
+        if (undoBtn != null) undoBtn.setEnabled(false);
+    }
+
     private void undo() {
         if (lastUndo == null || lastUndo.isEmpty()) return;
         int n = lastUndo.size();
@@ -943,7 +949,13 @@ public final class App {
         try {
             List<List<String>> rows;
             String lower = path.getFileName().toString().toLowerCase(Locale.ROOT);
-            if (lower.endsWith(".csv")) rows = Util.parseCsv(Files.readString(path, java.nio.charset.StandardCharsets.UTF_8));
+            if (lower.endsWith(".csv")) {
+                if (Files.size(path) > 50L * 1024 * 1024) throw new java.io.IOException("The file is too large to import safely (over 50 MB).");
+                String csvText;
+                try { csvText = Files.readString(path, java.nio.charset.StandardCharsets.UTF_8); }
+                catch (java.nio.charset.MalformedInputException mie) { csvText = Files.readString(path, java.nio.charset.Charset.forName("windows-1252")); }
+                rows = Util.parseCsv(csvText);
+            }
             else if (lower.endsWith(".xlsx")) rows = Xlsx.readXlsx(path);
             else rows = Xlsx.readDocx(path);
             int headerAt = Importer.findHeaderRow(rows);   // skips title lines / blank rows above the headings
@@ -974,7 +986,10 @@ public final class App {
     /** The saved size, or the automatic one that fits this screen. */
     float zoomSetting() {
         String z = store.get("ui_zoom", "auto");
-        if (!z.equals("auto")) try { return Math.max(Theme.ZOOM_MIN, Math.min(Theme.ZOOM_MAX, Float.parseFloat(z))); } catch (NumberFormatException ignored) { }
+        if (!z.equals("auto")) try {
+            float parsed = Float.parseFloat(z);
+            if (Float.isFinite(parsed)) return Math.max(Theme.ZOOM_MIN, Math.min(Theme.ZOOM_MAX, parsed));
+        } catch (NumberFormatException ignored) { }
         return Theme.autoZoom();
     }
 
@@ -1337,6 +1352,12 @@ public final class App {
             super.changeSelection(row, col, toggle, extend);
         }
 
+        @Override public JToolTip createToolTip() {
+            JToolTip tip = super.createToolTip();
+            tip.putClientProperty("html.disable", Boolean.TRUE);
+            return tip;
+        }
+
         @Override public String getToolTipText(MouseEvent e) {
             int r = rowAtPoint(e.getPoint()), c = columnAtPoint(e.getPoint());
             if (r < 0 || c < 0) return null;
@@ -1345,6 +1366,7 @@ public final class App {
         }
 
         final class Renderer extends DefaultTableCellRenderer {
+            Renderer() { putClientProperty("html.disable", Boolean.TRUE); }
             @Override public Component getTableCellRendererComponent(JTable t, Object value, boolean sel, boolean focus, int r, int c) {
                 int idx = getColumnModel().getColumn(c).getModelIndex();
                 String key = KEYS[idx];

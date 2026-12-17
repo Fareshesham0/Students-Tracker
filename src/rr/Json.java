@@ -69,6 +69,18 @@ public final class Json {
         sb.append('"');
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
+            if (Character.isHighSurrogate(c)) {
+                if (i + 1 < s.length() && Character.isLowSurrogate(s.charAt(i + 1))) {
+                    sb.append(c).append(s.charAt(++i));
+                } else {
+                    sb.append('\uFFFD');
+                }
+                continue;
+            }
+            if (Character.isLowSurrogate(c)) {
+                sb.append('\uFFFD');
+                continue;
+            }
             switch (c) {
                 case '"' -> sb.append("\\\"");
                 case '\\' -> sb.append("\\\\");
@@ -81,9 +93,12 @@ public final class Json {
         sb.append('"');
     }
 
+    private static final int MAX_DEPTH = 64;
+
     private static final class P {
         final String s;
         int i;
+        int depth;
         P(String s) { this.s = s.startsWith("﻿") ? s.substring(1) : s; }
 
         void ws() { while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++; }
@@ -105,37 +120,43 @@ public final class Json {
         }
 
         Map<String, Object> object() {
-            Map<String, Object> m = new LinkedHashMap<>();
-            i++;
-            ws();
-            if (s.charAt(i) == '}') { i++; return m; }
-            while (true) {
+            if (++depth > MAX_DEPTH) throw new IllegalArgumentException("JSON nesting is too deep");
+            try {
+                Map<String, Object> m = new LinkedHashMap<>();
+                i++;
                 ws();
-                String k = string();
-                ws();
-                if (s.charAt(i++) != ':') throw new IllegalArgumentException("Expected ':'");
-                ws();
-                m.put(k, value());
-                ws();
-                char c = s.charAt(i++);
-                if (c == '}') return m;
-                if (c != ',') throw new IllegalArgumentException("Expected ',' or '}'");
-            }
+                if (s.charAt(i) == '}') { i++; return m; }
+                while (true) {
+                    ws();
+                    String k = string();
+                    ws();
+                    if (s.charAt(i++) != ':') throw new IllegalArgumentException("Expected ':'");
+                    ws();
+                    m.put(k, value());
+                    ws();
+                    char c = s.charAt(i++);
+                    if (c == '}') return m;
+                    if (c != ',') throw new IllegalArgumentException("Expected ',' or '}'");
+                }
+            } finally { depth--; }
         }
 
         List<Object> array() {
-            List<Object> l = new ArrayList<>();
-            i++;
-            ws();
-            if (s.charAt(i) == ']') { i++; return l; }
-            while (true) {
+            if (++depth > MAX_DEPTH) throw new IllegalArgumentException("JSON nesting is too deep");
+            try {
+                List<Object> l = new ArrayList<>();
+                i++;
                 ws();
-                l.add(value());
-                ws();
-                char c = s.charAt(i++);
-                if (c == ']') return l;
-                if (c != ',') throw new IllegalArgumentException("Expected ',' or ']'");
-            }
+                if (s.charAt(i) == ']') { i++; return l; }
+                while (true) {
+                    ws();
+                    l.add(value());
+                    ws();
+                    char c = s.charAt(i++);
+                    if (c == ']') return l;
+                    if (c != ',') throw new IllegalArgumentException("Expected ',' or ']'");
+                }
+            } finally { depth--; }
         }
 
         String string() {

@@ -62,7 +62,7 @@ public final class Importer {
         h("checklist_passport_received", "checklistpassportreceived passportdocumentreceived originalpassportreceived");
         h("photo_received", "visacopyreceived visacopy photoreceived photo photodocumentreceived");
         h("forms_received", "attendanceslipreceived attendanceslip formsreceived formreceived forms renewalformsreceived");
-        h("other_documents_received", "otherdocumentsreceived otherdocsreceived otherdocuments");
+        h("other_documents_received", "otherdocumentsreceived otherrequireddocumentsreceived otherdocsreceived otherdocuments");
         h("custom_missing_documents", "missingdocuments custommissingdocuments additionalmissingdocuments");
         h("last_result_received", "lastresultreceived lastresult finalresultreceived");
     }
@@ -128,10 +128,15 @@ public final class Importer {
         Student s = new Student();
         s.studyStatus = "";
         s.renewalStatus = "";
+        boolean hasSplitAddress = mapping.containsKey("address1") || mapping.containsKey("address2")
+            || mapping.containsKey("city") || mapping.containsKey("state") || mapping.containsKey("postcode");
         for (Map.Entry<String, Integer> e : mapping.entrySet()) {
             String field = e.getKey();
+            if (field.equals("home_address") && hasSplitAddress) continue;
             int idx = e.getValue();
             String raw = idx >= 0 && idx < values.size() && values.get(idx) != null ? values.get(idx).trim() : "";
+            // Strip one leading formula-guard apostrophe added by CSV/Excel exports (e.g. '+60123456789)
+            if (raw.length() >= 2 && raw.charAt(0) == '\'' && "=+-@".indexOf(raw.charAt(1)) >= 0) raw = raw.substring(1);
             if (field.endsWith("expiry") || field.equals("email_sent_date")) {
                 String d = Util.parseDate(raw);   // real dates become yyyy-MM-dd; other text is kept as written
                 switch (field) {
@@ -254,18 +259,25 @@ public final class Importer {
             if (!sid.isEmpty()) knownStudentIds.add(sid);
         }
         List<Item> out = new ArrayList<>();
+        Set<Integer> matchedRecordIds = new HashSet<>();
         for (Student st : mapped) {
             Item it = new Item();
             it.student = st;
             if (st.name.isEmpty()) it.missing.add("Name");
+            if (!st.visaExpiry.isEmpty() && Util.asDate(st.visaExpiry) == null) it.invalid.add("Visa expiry (" + st.visaExpiry + ")");
+            if (!st.passportExpiry.isEmpty() && Util.asDate(st.passportExpiry) == null) it.invalid.add("Passport expiry (" + st.passportExpiry + ")");
             Student match = updateExisting && !st.name.isEmpty() ? findExisting(st, records) : null;
             Student sameId = sameStudentId(st, records);
             if (!it.invalid.isEmpty()) it.status = "Invalid date";
             else if (match != null) {
                 it.match = match;
-                it.changes = changes(st, match);
-                it.status = it.changes.isEmpty() ? "Duplicate" : "Update";
-                it.nextRenewal = it.status.equals("Update") && startsNextRenewal(match, it.changes);
+                if (!matchedRecordIds.add(match.id)) {
+                    it.status = "Duplicate";
+                } else {
+                    it.changes = changes(st, match);
+                    it.status = it.changes.isEmpty() ? "Duplicate" : "Update";
+                    it.nextRenewal = it.status.equals("Update") && startsNextRenewal(match, it.changes);
+                }
             } else if (sameId != null) {
                 it.match = sameId;   // never add a second copy of a student whose ID is already in the list
                 it.status = "Duplicate";

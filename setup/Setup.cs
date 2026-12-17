@@ -26,7 +26,7 @@ namespace StudentRenewalSetup
     {
         private const string AppName = "Students Tracker";
         private const string AppVer = "3.1";
-        private const string RepoZipUrl = "https://github.com/Fareshesham0/student-renewal-reminders/archive/refs/heads/main.zip";
+        private const string RepoZipUrl = "https://github.com/Fareshesham0/Students-Tracker/archive/refs/heads/main.zip";
 
         private readonly string baseDir;
         private readonly Label statusLabel;
@@ -116,7 +116,7 @@ namespace StudentRenewalSetup
             updateCheck = new CheckBox
             {
                 Text = "Download latest update from GitHub (if online)",
-                Checked = true,
+                Checked = false,
                 ForeColor = Color.FromArgb(220, 230, 240),
                 Location = new Point(24, 304),
                 AutoSize = true
@@ -388,9 +388,13 @@ namespace StudentRenewalSetup
 
         private void TryPullFromGitHub(string tempWork)
         {
+            string dstRr = Path.Combine(baseDir, "src", "rr");
+            string prevRr = Path.Combine(tempWork, "prev_rr");
+            bool swapped = false;
             try
             {
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                // Enforce TLS 1.2+ only (no TLS 1.0/1.1)
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
                 Directory.CreateDirectory(tempWork);
                 string zipPath = Path.Combine(tempWork, "latest.zip");
                 string extractDir = Path.Combine(tempWork, "gh");
@@ -411,32 +415,24 @@ namespace StudentRenewalSetup
                 }
                 string repoRoot = topDirs[0];
                 string newRr = Path.Combine(repoRoot, "src", "rr");
-                if (!Directory.Exists(newRr))
+                if (!Directory.Exists(newRr) || Directory.GetFiles(newRr, "*.java").Length == 0)
                 {
-                    Log("Downloaded archive did not contain src\\rr — keeping local files.");
+                    Log("Downloaded archive did not contain valid src\\rr — keeping local files.");
                     return;
                 }
 
-                // Refresh source, resources, assets, and docs cleanly without touching user exports or AppData
-                string dstRr = Path.Combine(baseDir, "src", "rr");
+                // Back up existing src\rr before swapping so a mid-copy failure can roll back cleanly
+                if (Directory.Exists(dstRr)) CopyDirectory(dstRr, prevRr);
+                swapped = true;
                 SafeDeleteDir(dstRr);
                 CopyDirectory(newRr, dstRr);
 
                 string newRes = Path.Combine(repoRoot, "src", "resources");
-                if (Directory.Exists(newRes))
-                {
-                    CopyDirectory(newRes, Path.Combine(baseDir, "src", "resources"));
-                }
+                if (Directory.Exists(newRes)) CopyDirectory(newRes, Path.Combine(baseDir, "src", "resources"));
                 string newAssets = Path.Combine(repoRoot, "assets");
-                if (Directory.Exists(newAssets))
-                {
-                    CopyDirectory(newAssets, Path.Combine(baseDir, "assets"));
-                }
+                if (Directory.Exists(newAssets)) CopyDirectory(newAssets, Path.Combine(baseDir, "assets"));
                 string newDocs = Path.Combine(repoRoot, "docs");
-                if (Directory.Exists(newDocs))
-                {
-                    CopyDirectory(newDocs, Path.Combine(baseDir, "docs"));
-                }
+                if (Directory.Exists(newDocs)) CopyDirectory(newDocs, Path.Combine(baseDir, "docs"));
                 string newReadme = Path.Combine(repoRoot, "README.md");
                 if (File.Exists(newReadme))
                 {
@@ -447,8 +443,44 @@ namespace StudentRenewalSetup
             }
             catch (Exception ex)
             {
+                if (swapped && Directory.Exists(prevRr))
+                {
+                    try { SafeDeleteDir(dstRr); CopyDirectory(prevRr, dstRr); } catch { }
+                }
                 Log("Could not reach GitHub (" + ex.Message + ") — continuing with local files.");
             }
+        }
+
+        private static string System32(string exe)
+        {
+            string sys = Environment.GetFolderPath(Environment.SpecialFolder.System);
+            return Path.Combine(string.IsNullOrEmpty(sys) ? @"C:\Windows\System32" : sys, exe);
+        }
+
+        private bool IsJdk21(string home)
+        {
+            string javac = Path.Combine(home, "bin", "javac.exe");
+            string jpkg = Path.Combine(home, "bin", "jpackage.exe");
+            if (!File.Exists(javac) || !File.Exists(jpkg)) return false;
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = javac,
+                    Arguments = "-version",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+                using (var p = Process.Start(psi))
+                {
+                    string outTxt = p.StandardOutput.ReadToEnd() + " " + p.StandardError.ReadToEnd();
+                    p.WaitForExit(5000);
+                    return outTxt.Contains(" 21.") || outTxt.Contains(" 21\r") || outTxt.Contains(" 21\n");
+                }
+            }
+            catch { return false; }
         }
 
         private string FindJdk()
@@ -471,19 +503,18 @@ namespace StudentRenewalSetup
                 if (!Directory.Exists(root)) continue;
                 try
                 {
-                    foreach (string dir in Directory.GetDirectories(root, "jdk-2*"))
-                        candidates.Add(dir);
+                    foreach (string dir in Directory.GetDirectories(root, "jdk-21*")) candidates.Add(dir);
+                    foreach (string dir in Directory.GetDirectories(root, "zulu-21*")) candidates.Add(dir);
                 }
                 catch { }
             }
 
             foreach (string c in candidates)
             {
-                if (File.Exists(Path.Combine(c, "bin", "jpackage.exe")) && File.Exists(Path.Combine(c, "bin", "javac.exe")))
-                    return c;
+                if (IsJdk21(c)) return c;
             }
 
-            // Fallback: check PATH
+            // Fallback: check PATH for JDK 21
             string pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
             foreach (string p in pathEnv.Split(';'))
             {
@@ -492,7 +523,7 @@ namespace StudentRenewalSetup
                 if (File.Exists(Path.Combine(trimmed, "jpackage.exe")) && File.Exists(Path.Combine(trimmed, "javac.exe")))
                 {
                     DirectoryInfo parent = Directory.GetParent(trimmed);
-                    if (parent != null) return parent.FullName;
+                    if (parent != null && IsJdk21(parent.FullName)) return parent.FullName;
                 }
             }
             return null;
@@ -506,7 +537,7 @@ namespace StudentRenewalSetup
                 {
                     try { proc.Kill(); proc.WaitForExit(3000); } catch { }
                 }
-                RunTool("taskkill.exe", "/f /im \"" + AppName + ".exe\"", baseDir, true);
+                RunTool(System32("taskkill.exe"), "/f /im \"" + AppName + ".exe\"", baseDir, true);
             }
             catch { }
         }
@@ -606,8 +637,9 @@ namespace StudentRenewalSetup
                 try { File.Copy(file, target, true); }
                 catch
                 {
-                    // If a shared runtime DLL is still locked, skip overwriting identical runtime DLL
-                    if (!File.Exists(target)) throw;
+                    // Only skip overwriting an already-present locked shared runtime DLL; fail loudly on app files
+                    bool isDll = target.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
+                    if (!isDll || !File.Exists(target)) throw;
                 }
             }
             foreach (string dir in Directory.GetDirectories(src))
@@ -626,7 +658,7 @@ namespace StudentRenewalSetup
                     + "$s.WorkingDirectory = '" + workDir.Replace("'", "''") + "'; "
                     + "$s.Description = 'Track international student visa renewals and reminder emails'; "
                     + "$s.Save()";
-                RunTool("powershell.exe", "-NoProfile -NonInteractive -WindowStyle Hidden -Command \"" + ps.Replace("\"", "\\\"") + "\"", baseDir);
+                RunTool(System32(@"WindowsPowerShell\v1.0\powershell.exe"), "-NoProfile -NonInteractive -WindowStyle Hidden -Command \"" + ps.Replace("\"", "\\\"") + "\"", baseDir);
             }
             catch { }
         }
