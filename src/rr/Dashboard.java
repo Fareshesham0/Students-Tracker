@@ -177,9 +177,11 @@ public final class Dashboard extends JPanel {
         progress.body.add(Ui.gap(8));
         for (String[] p : PIPELINE) {
             JPanel row = Ui.panel(new BorderLayout(6, 0));
+            JPanel leftLbl = Ui.panel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            leftLbl.add(Ui.label("●", Font.BOLD, 13f, c(p[2])));
+            leftLbl.add(Ui.label("  " + p[1], Font.PLAIN, 13f, TEXT));
             JLabel count = Ui.label("0", Font.BOLD, 13f, TEXT);
-            row.add(Ui.label("●  " + p[1], Font.PLAIN, 13f, TEXT), BorderLayout.WEST);
-            ((JLabel) row.getComponent(0)).setText("<html><span style='color:" + hex(c(p[2])) + "'>●</span>&nbsp; " + p[1] + "</html>");
+            row.add(leftLbl, BorderLayout.WEST);
             row.add(count, BorderLayout.EAST);
             row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
             row.setAlignmentX(Component.LEFT_ALIGNMENT);

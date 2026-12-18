@@ -478,7 +478,7 @@ public final class Dialogs extends DataDialogs {
         String last = st.get("last_email_template", "");
         tbox.setSelectedItem(Arrays.asList(tn).contains(last) ? last : tn[0]);
         JLabel subj = Ui.label(" ", Font.PLAIN, 12f, MUTED);
-        Runnable upd = () -> subj.setText("<html>Subject: " + Ui.esc(Mail.find(templates, (String) tbox.getSelectedItem()).subject()) + "</html>");
+        Runnable upd = () -> subj.setText("Subject: " + Mail.find(templates, (String) tbox.getSelectedItem()).subject());
         tbox.addActionListener(e -> upd.run());
         upd.run();
         JPanel trow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 10, 0));
