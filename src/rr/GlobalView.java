@@ -70,7 +70,8 @@ public final class GlobalView extends JPanel {
     private JPanel urgentCard;
     private JPanel urgentList;
     private JButton seeAllDueBtn;
-    private boolean urgentDismissed = false;
+    private LocalDate urgentDismissedOn = null;
+    private boolean isUrgentDismissed() { return LocalDate.now().equals(urgentDismissedOn); }
 
     // Live data & selection state
     private List<Student> lastAll = List.of();
@@ -192,7 +193,7 @@ public final class GlobalView extends JPanel {
         if (availCenter >= Theme.px(250)) {
             int urgentW = Math.min(Theme.px(420), availCenter);
             urgentCard.setPreferredSize(new Dimension(urgentW, Theme.px(142)));
-            urgentCard.setVisible(!panelsHidden && !urgentDismissed && selectedCountryCode == null && urgentCard.getClientProperty("hasDue") == Boolean.TRUE);
+            urgentCard.setVisible(!panelsHidden && !isUrgentDismissed() && selectedCountryCode == null && urgentCard.getClientProperty("hasDue") == Boolean.TRUE);
         } else {
             urgentCard.setVisible(false);
         }
@@ -817,7 +818,7 @@ public final class GlobalView extends JPanel {
         close.setContentAreaFilled(false);
         close.setFocusPainted(false);
         close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        close.addActionListener(e -> { urgentDismissed = true; urgentCard.setVisible(false); });
+        close.addActionListener(e -> { urgentDismissedOn = LocalDate.now(); urgentCard.setVisible(false); });
         head.add(close, BorderLayout.EAST);
         card.add(head, BorderLayout.NORTH);
 
@@ -1000,7 +1001,7 @@ public final class GlobalView extends JPanel {
                     anyDue = true; break;
                 }
             }
-            boolean showUrgent = !panelsHidden && !urgentDismissed && anyDue;
+            boolean showUrgent = !panelsHidden && !isUrgentDismissed() && anyDue;
             urgentCard.putClientProperty("hasDue", anyDue);
             if (getWidth() > 0) adaptLayoutToWidth(getWidth());
             else urgentCard.setVisible(showUrgent);

@@ -74,6 +74,15 @@ public final class Dialogs extends DataDialogs {
                 Ui.error(d, "Invalid passport expiry date", "Could not read '" + rawPass + "' as a valid date.\nUse a format like 15/06/2029 or 2029-06-15.");
                 return;
             }
+            String newSid = Util.norm(sid.getText());
+            if (!newSid.isEmpty()) {
+                for (Student other : st.all()) {
+                    if ((rec == null || other.id != rec.id) && Util.norm(other.studentId).equals(newSid)) {
+                        if (!Ui.confirm(d, "Duplicate Student ID", "Another student (" + other.name + ") already has Student ID '" + sid.getText().trim() + "'.\n\nSave anyway?")) return;
+                        break;
+                    }
+                }
+            }
             String countryText = app.canonicalCountry(String.valueOf(country.getEditor().getItem() == null ? "" : country.getEditor().getItem()));
             Student before = rec != null ? rec.copy() : null;
             Student t = rec != null ? rec : new Student();
@@ -101,6 +110,7 @@ public final class Dialogs extends DataDialogs {
                 st.record(t, "Passport received", yn(before.checklistPassportReceived), yn(t.checklistPassportReceived)); st.record(t, "Visa copy received", yn(before.photoReceived), yn(t.photoReceived));
                 st.record(t, "Attendance slip received", yn(before.formsReceived), yn(t.formsReceived)); st.record(t, "Last result received", yn(before.lastResultReceived), yn(t.lastResultReceived));
                 st.record(t, "Other documents received", yn(before.otherDocumentsReceived), yn(t.otherDocumentsReceived));
+                if (Util.complete(before) != Util.complete(t)) st.record(t, "Documents complete", yn(Util.complete(before)), yn(Util.complete(t)));
             } else {
                 st.add(t);
                 st.record(t, "Record created", "", "Student added");
@@ -180,6 +190,7 @@ public final class Dialogs extends DataDialogs {
                 }
                 syncUi.run();
                 st.record(r, docName, got ? "Missing" : "Received", got ? "Received" : "Missing");
+                if (Util.complete(before) != Util.complete(r)) st.record(r, "Documents complete", yn(Util.complete(before)), yn(Util.complete(r)));
                 app.setUndo(before);
                 if (app.saveStore()) app.showSaved("Saved");
                 app.refresh();
@@ -728,23 +739,42 @@ public final class Dialogs extends DataDialogs {
         f.addWide(Ui.wrap("Your university name, campus city, and logo appear across the Global map, Dashboard, and exported PDFs.", 500, 12f, MUTED));
 
         Ui.dialogBody(d, f, Ui.button("Cancel", d::dispose), Ui.button("Save settings", Ui.Kind.PRIMARY, () -> {
+            // Validate logo dimensions BEFORE saving any settings (prevents OOM on huge images and partial saves)
+            java.awt.image.BufferedImage loadedLogo = null;
+            if (!clearLogo[0] && pendingLogo[0] != null) {
+                try (var iis = javax.imageio.ImageIO.createImageInputStream(pendingLogo[0].toFile())) {
+                    if (iis == null) { Ui.error(d, "Invalid image", "Could not read that image file."); return; }
+                    var readers = javax.imageio.ImageIO.getImageReaders(iis);
+                    if (!readers.hasNext()) { Ui.error(d, "Invalid image", "Unsupported image format."); return; }
+                    var reader = readers.next();
+                    try {
+                        reader.setInput(iis, true, true);
+                        int iw = reader.getWidth(0), ih = reader.getHeight(0);
+                        if (iw <= 0 || ih <= 0 || iw > 4096 || ih > 4096) {
+                            Ui.error(d, "Image too large", "Please choose a logo smaller than 4096 × 4096 pixels.");
+                            return;
+                        }
+                        loadedLogo = reader.read(0);
+                    } finally { reader.dispose(); }
+                    if (loadedLogo == null) { Ui.error(d, "Invalid image", "Could not read that image file."); return; }
+                } catch (Exception ex) {
+                    Ui.error(d, "Could not read logo", ex.getMessage());
+                    return;
+                }
+            }
+            try {
+                java.nio.file.Path dest = st.dir.resolve("university_logo.png");
+                if (clearLogo[0]) java.nio.file.Files.deleteIfExists(dest);
+                else if (loadedLogo != null) javax.imageio.ImageIO.write(loadedLogo, "png", dest.toFile());
+            } catch (Exception ex) {
+                Ui.error(d, "Could not save logo", ex.getMessage());
+                return;
+            }
             st.set("uni_name", nameF.getText().trim());
             st.set("uni_city", cityF.getText().trim().isEmpty() ? "Kuala Lumpur" : cityF.getText().trim());
             st.set("uni_lat", String.valueOf(coords[0]));
             st.set("uni_lng", String.valueOf(coords[1]));
             st.set("uni_email_label", emailLblF.getText().trim().isEmpty() ? "University email" : emailLblF.getText().trim());
-            try {
-                java.nio.file.Path dest = st.dir.resolve("university_logo.png");
-                if (clearLogo[0]) java.nio.file.Files.deleteIfExists(dest);
-                else if (pendingLogo[0] != null) {
-                    java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(pendingLogo[0].toFile());
-                    if (img == null) { Ui.error(d, "Invalid image", "Could not read that image file."); return; }
-                    javax.imageio.ImageIO.write(img, "png", dest.toFile());
-                }
-            } catch (Exception ex) {
-                Ui.error(d, "Could not save logo", ex.getMessage());
-                return;
-            }
             if (!app.saveStore()) return;
             d.dispose();
             app.applyUniversityBranding();

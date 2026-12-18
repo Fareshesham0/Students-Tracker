@@ -38,7 +38,7 @@ public final class App {
 
     public static final String[] FILTERS;
     static {
-        List<String> f = new ArrayList<>(List.of("Today", "All students", "In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted", "Reminders due", "Upcoming reminders", "Not yet", "Ready to submit", "Submitted to EMGS", "EMGS request passport", "On hold (EMGS issue)", "Renewal done", "Passport not returned", "Missing documents", "Waiting for passport return", "Passport expiring (6 months)", "Visa expiring (30 days)", "Archived students"));
+        List<String> f = new ArrayList<>(List.of("Today", "Due today", "Active students", "All students", "In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted", "Reminders due", "Upcoming reminders", "Not yet", "Ready to submit", "Submitted to EMGS", "EMGS request passport", "On hold (EMGS issue)", "Renewal done", "Passport not returned", "Missing documents", "Waiting for passport return", "Passport expiring (6 months)", "Visa expiring (30 days)", "Archived students"));
         for (String m : Util.MONTHS) f.add(m + " renewals");
         FILTERS = f.toArray(new String[0]);
     }
@@ -317,7 +317,7 @@ public final class App {
     // ------------------------------------------------------------ data → table
     public List<Student> baseSorted(List<Student> list) {
         List<Student> out = new ArrayList<>(list);
-        out.sort(Comparator.comparing((Student s) -> Util.nz(s.visaExpiry)).thenComparing(s -> Util.lower(s.name)));
+        out.sort(Comparator.comparing((Student s) -> Util.nz(s.visaExpiry).isBlank() ? "9999-99-99" : s.visaExpiry).thenComparing(s -> Util.lower(s.name)));
         boolean rev = sortReverse;
         switch (sortColumn) {
             case "study_status" -> out.sort(rankComparator(rev ? reversed(Util.STUDY_STATUSES) : Util.STUDY_STATUSES, true));
@@ -422,7 +422,7 @@ public final class App {
         if (exp != null) monthLabel = Util.MONTHS[exp.getMonthValue() - 1] + " renewals";
         if (!query.isEmpty()) {
             boolean hit = false;
-            for (String v : new String[]{s.studentId, s.name, s.email, s.personalEmail, s.phone, s.studyStatus, s.fullAddress(), s.country, s.notes, s.passportNumber, s.programme, s.mode, s.gender, s.intakeSemester, s.intakeAdmission, s.visaExpiry, s.passportExpiry})
+            for (String v : new String[]{s.studentId, s.name, s.email, s.personalEmail, s.phone, s.studyStatus, s.fullAddress(), s.country, s.notes, s.passportNumber, s.programme, s.mode, s.gender, s.intakeSemester, s.intakeAdmission, s.visaExpiry, Util.dmy(s.visaExpiry), s.passportExpiry, Util.dmy(s.passportExpiry)})
                 if (Util.lower(v).contains(query)) { hit = true; break; }
             if (!hit && noteAndHistoryHits != null) hit = noteAndHistoryHits.contains(s.id);
             else if (!hit) {
@@ -431,14 +431,21 @@ public final class App {
                     if (Util.lower(h.field()).contains(query) || Util.lower(h.oldValue()).contains(query) || Util.lower(h.newValue()).contains(query)) { hit = true; break; }
             }
             if (!hit) return false;
+            return true;
         }
         if (countryFilter.equals("Not set")) { if (!Util.cleanCountry(s.country).isEmpty()) return false; }
-        else if (!countryFilter.equals("All countries") && !Util.cleanCountry(s.country).equalsIgnoreCase(Util.cleanCountry(countryFilter))) return false;
+        else if (!countryFilter.equals("All countries")) {
+            String sc = Util.cleanCountry(s.country), fc = Util.cleanCountry(countryFilter);
+            if (!sc.equalsIgnoreCase(fc)) {
+                CountryGeo.Info sg = CountryGeo.lookup(sc), fg = CountryGeo.lookup(fc);
+                if (sg == null || fg == null || !sg.code().equals(fg.code())) return false;
+            }
+        }
         if (mode.equals("Archived students") && !archived) return false;
         if (!mode.equals("Archived students") && !mode.equals("Study Completed") && !mode.equals("Quitted") && !mode.equals("All students") && archived) return false;
-        if (!query.isEmpty()) return true;
         boolean returnedWait = (Util.isSubmitted(s.renewalStatus) || "Done".equals(s.renewalStatus)) && !s.passportReturned;
         return switch (mode) {
+            case "Active students" -> !archived;
             case "In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted" -> s.studyStatus.equals(mode);
             case "Today" -> emailDue;
             case "Due today" -> emailDue || Util.readyToStart(s, months, today) || Util.visaSoon(s, today);
@@ -454,7 +461,7 @@ public final class App {
             case "Passport not returned", "Waiting for passport return" -> returnedWait;
             case "Missing documents" -> Util.hasMissingDocuments(s);
             case "Ready to submit" -> s.renewalStatus.equals("Collected");
-            default -> !mode.endsWith("renewals") || mode.equals(monthLabel) || mode.equals("All students");
+            default -> !mode.endsWith("renewals") || (!Util.complete(s) && !Util.finished(s) && mode.equals(monthLabel)) || mode.equals("All students");
         };
     }
 
@@ -1150,15 +1157,21 @@ public final class App {
         new Thread(() -> {
             if (!Notifier.enabled()) return;
             String expectedCmd = Notifier.taskCommand();
-            boolean synced = Notifier.windows() && !savedTaskCmd.equals(expectedCmd) && Notifier.createTask().isEmpty();
+            boolean synced = false;
+            if (Notifier.windows() && !savedTaskCmd.equals(expectedCmd)) {
+                String syncErr = Notifier.createTask();
+                if (syncErr.isEmpty()) synced = true;
+                else SwingUtilities.invokeLater(() -> showSaved("Daily reminder task couldn't be updated: " + syncErr));
+            }
             boolean markNotified = false;
             if (!alreadyNotifiedToday) {
                 markNotified = toastMsg.isEmpty() || Notifier.toast("Students Tracker", toastMsg);
             }
-            boolean finalMark = markNotified;
-            if (synced || finalMark) {
+            final boolean finalSynced = synced;
+            final boolean finalMark = markNotified;
+            if (finalSynced || finalMark) {
                 SwingUtilities.invokeLater(() -> {
-                    if (synced) store.set("notification_task_command", expectedCmd);
+                    if (finalSynced) store.set("notification_task_command", expectedCmd);
                     if (finalMark) store.set("last_notification_date", todayStr);
                     store.save();
                 });

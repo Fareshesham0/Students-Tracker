@@ -336,15 +336,18 @@ public final class Store {
                 Path tmp = folder.resolve(path.getFileName() + ".tmp");
                 Files.writeString(tmp, json, StandardCharsets.UTF_8);
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
-                pruneAutoBackups(folder, keep);
+                try { pruneAutoBackups(folder, keep); } catch (IOException ignored) { }
                 String secondError = "";
                 if (!second.isEmpty()) {
                     try {
                         Path f2 = Paths.get(second);
                         Files.createDirectories(f2);
                         Files.copy(path, f2.resolve(path.getFileName()), StandardCopyOption.REPLACE_EXISTING);
-                        pruneAutoBackups(f2, keep);
-                    } catch (IOException | RuntimeException e2) { secondError = "Second folder: " + e2.getMessage(); }
+                        try { pruneAutoBackups(f2, keep); } catch (IOException ignored) { }
+                    } catch (IOException | RuntimeException e2) {
+                        String m2 = e2.getMessage();
+                        secondError = "Second folder: " + (m2 == null || m2.isBlank() ? e2.getClass().getSimpleName() : m2);
+                    }
                 }
                 String stamp = OffsetDateTime.now().withNano(0).toString();
                 synchronized (this) {
@@ -353,7 +356,8 @@ public final class Store {
                 }
                 return path;
             } catch (IOException e) {
-                synchronized (this) { set("auto_backup_error", e.getMessage()); save(); }
+                String msg = e.getMessage();
+                synchronized (this) { set("auto_backup_error", msg == null || msg.isBlank() ? e.getClass().getSimpleName() : msg); save(); }
                 return null;
             }
         }

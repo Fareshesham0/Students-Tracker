@@ -41,7 +41,11 @@ public final class Main {
                 StringWriter sw = new StringWriter();
                 err.printStackTrace(new PrintWriter(sw));
                 String entry = "\n=== " + LocalDateTime.now() + " [" + thread.getName() + "] ===\n" + sw;
-                Files.writeString(dir.resolve("error.log"), entry, StandardCharsets.UTF_8,
+                Path logFile = dir.resolve("error.log");
+                if (Files.exists(logFile) && Files.size(logFile) > 1024L * 1024L) {
+                    try { Files.move(logFile, dir.resolve("error.log.old"), StandardCopyOption.REPLACE_EXISTING); } catch (IOException ignored) { }
+                }
+                Files.writeString(logFile, entry, StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             } catch (Exception ignored) { }
             if (!GraphicsEnvironment.isHeadless()) {

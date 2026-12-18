@@ -19,9 +19,19 @@ public final class Notifier {
         try {
             Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
             p.getOutputStream().close();
-            byte[] out = p.getInputStream().readAllBytes();
-            if (!p.waitFor(timeoutSeconds, TimeUnit.SECONDS)) { p.destroyForcibly(); return new Result(-1, "Timed out."); }
-            return new Result(p.exitValue(), new String(out));
+            byte[][] outRef = {new byte[0]};
+            Thread reader = new Thread(() -> {
+                try { outRef[0] = p.getInputStream().readAllBytes(); } catch (IOException ignored) { }
+            }, "proc-reader");
+            reader.setDaemon(true);
+            reader.start();
+            if (!p.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                reader.join(500);
+                return new Result(-1, "Timed out.");
+            }
+            reader.join(2000);
+            return new Result(p.exitValue(), new String(outRef[0]));
         } catch (IOException | InterruptedException e) { return new Result(-1, String.valueOf(e.getMessage())); }
     }
 
@@ -41,7 +51,8 @@ public final class Notifier {
 
     /** Task definition as XML, so folder names with spaces need no command-line quoting. */
     static String taskXml(String exe, String args) {
-        String start = LocalDate.now().plusDays(1) + "T09:00:00";
+        LocalDate startDay = java.time.LocalTime.now().isBefore(java.time.LocalTime.of(9, 0)) ? LocalDate.now() : LocalDate.now().plusDays(1);
+        String start = startDay + "T09:00:00";
         return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n"
             + "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n"
             + "  <Triggers><CalendarTrigger><StartBoundary>" + start + "</StartBoundary><Enabled>true</Enabled>"

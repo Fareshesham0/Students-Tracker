@@ -75,6 +75,11 @@ public final class Xlsx {
     public static List<List<String>> readXlsx(Path path) throws Exception {
         try (ZipFile z = new ZipFile(path.toFile())) {
             Document wb = parse(requireEntry(z, "xl/workbook.xml", "Excel (.xlsx) file"));
+            boolean date1904 = false;
+            for (Element pr : all(wb, "workbookPr")) {
+                String d1904 = pr.getAttribute("date1904");
+                if ("1".equals(d1904) || "true".equalsIgnoreCase(d1904)) { date1904 = true; break; }
+            }
             Document rels = parse(requireEntry(z, "xl/_rels/workbook.xml.rels", "Excel (.xlsx) file"));
             Map<String, String> relMap = new HashMap<>();
             for (Element r : all(rels, "Relationship")) relMap.put(r.getAttribute("Id"), r.getAttribute("Target"));
@@ -117,6 +122,12 @@ public final class Xlsx {
                     else if (!v.isEmpty()) {
                         value = v.get(0).getTextContent();
                         if (type.equals("s") && !value.isEmpty()) { int idx = Integer.parseInt(value.trim()); value = idx < strings.size() ? strings.get(idx) : ""; }
+                        else if (date1904 && type.isEmpty() && value.matches("\\d+(\\.\\d+)?")) {
+                            try {
+                                double serial = Double.parseDouble(value);
+                                if (serial > 20000 && serial < 78538) value = String.valueOf((long) serial + 1462L);
+                            } catch (NumberFormatException ignored) { }
+                        }
                     }
                     vals.set(col - 1, value);
                 }

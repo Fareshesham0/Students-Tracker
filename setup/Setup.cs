@@ -332,8 +332,11 @@ namespace StudentRenewalSetup
 
                     SafeDeleteFile(mainExe + ".old");
                     SafeDeleteFile(Path.Combine(baseDir, "Student Renewal Reminders.exe"));
-                    SafeDeleteDir(mainAppSub);
-                    SafeDeleteDir(mainRuntimeSub);
+                    // Only delete app/ and runtime/ if they belong to this jpackage app (never delete unrelated folders)
+                    if (File.Exists(Path.Combine(mainAppSub, "RenewalReminder.jar")) || File.Exists(Path.Combine(mainAppSub, ".jpackage.xml")) || File.Exists(Path.Combine(mainAppSub, AppName + ".cfg")))
+                        SafeDeleteDir(mainAppSub);
+                    if (File.Exists(Path.Combine(mainRuntimeSub, "release")) && File.Exists(Path.Combine(mainRuntimeSub, "bin", "java.exe")))
+                        SafeDeleteDir(mainRuntimeSub);
                     SafeReplaceFile(Path.Combine(builtApp, AppName + ".exe"), mainExe);
 
                     CopyDirectory(Path.Combine(builtApp, "app"), mainAppSub);
@@ -343,9 +346,6 @@ namespace StudentRenewalSetup
                     TryHideDir(mainAppSub);
                     TryHideDir(mainRuntimeSub);
 
-                    // Clean up old build/dist clutter if present
-                    SafeDeleteDir(Path.Combine(baseDir, "build"));
-                    SafeDeleteDir(Path.Combine(baseDir, "dist"));
                     try { File.Delete(Path.Combine(baseDir, "build_log.txt")); } catch { }
 
                     installedFolder = baseDir;
@@ -652,15 +652,20 @@ namespace StudentRenewalSetup
             {
                 string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 string lnk = Path.Combine(desktop, AppName + ".lnk");
-                string ps = "$ws = New-Object -ComObject WScript.Shell; "
-                    + "$s = $ws.CreateShortcut('" + lnk.Replace("'", "''") + "'); "
-                    + "$s.TargetPath = '" + exePath.Replace("'", "''") + "'; "
-                    + "$s.WorkingDirectory = '" + workDir.Replace("'", "''") + "'; "
-                    + "$s.Description = 'Track international student visa renewals and reminder emails'; "
-                    + "$s.Save()";
-                RunTool(System32(@"WindowsPowerShell\v1.0\powershell.exe"), "-NoProfile -NonInteractive -WindowStyle Hidden -Command \"" + ps.Replace("\"", "\\\"") + "\"", baseDir);
+                var psi = new ProcessStartInfo
+                {
+                    FileName = System32(@"WindowsPowerShell\v1.0\powershell.exe"),
+                    Arguments = "-NoProfile -NonInteractive -WindowStyle Hidden -Command \"$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut($env:ST_LNK); $s.TargetPath = $env:ST_TARGET; $s.WorkingDirectory = $env:ST_WORK; $s.Description = 'Track international student visa renewals and reminder emails'; $s.Save()\"",
+                    WorkingDirectory = baseDir,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                psi.EnvironmentVariables["ST_LNK"] = lnk;
+                psi.EnvironmentVariables["ST_TARGET"] = exePath;
+                psi.EnvironmentVariables["ST_WORK"] = workDir;
+                using (var p = Process.Start(psi)) { p.WaitForExit(10000); }
             }
-            catch { }
+            catch (Exception ex) { Log("Note: could not create desktop shortcut (" + ex.Message + ")."); }
         }
     }
 }

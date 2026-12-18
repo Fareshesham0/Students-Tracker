@@ -116,7 +116,7 @@ public final class Dashboard extends JPanel {
     private JPanel buildCards() {
         JPanel row = Ui.panel(new GridLayout(1, 5, 12, 0));
         Object[][] specs = {
-            {"students", "Students", PRIMARY, "All students"}, {"countries", "Countries", GREEN, null}, {"reminders", "Emails due", AMBER, "due"},
+            {"students", "Students", PRIMARY, "Active students"}, {"countries", "Countries", GREEN, null}, {"reminders", "Emails due", AMBER, "due"},
             {"submitted", "Submitted to EMGS", PURPLE, "Submitted to EMGS"}, {"passports", "Passports", BROWN, "Passport expiring (6 months)"}};
         for (Object[] sp : specs) {
             Ui.Card card = new Ui.Card((Color) sp[2]);

@@ -427,12 +427,10 @@ public class DataDialogs {
     static final List<String> EXPORT_HEADERS = List.of("Name", "Student ID", "Study Status", "Email", "Phone / Extension", "Home Address", "Visa Expiry", "Visa Reminder Date", "Passport Number", "Email Status", "Email Sent Date", "Renewal Status", "Passport Returned", "Documents Received", "Passport Received", "Application Submitted", "Renewal Complete", "Notes", "Checklist Passport Received", "Visa Copy Received", "Attendance Slip Received", "Last Result Received", "Other Required Documents Received", "Additional Missing Documents", "Archived", "Country", "Passport Expiry", "Personal Email", "Gender", "Intake Semester", "Intake Admission", "Programme Title", "Mode", "Address 1", "Address 2", "City", "State", "Postcode", "Online Payment");
 
     public static void export(App app, boolean currentView) {
-        List<Student> list = app.store.all();
-        if (currentView) {
-            Set<Integer> shown = new HashSet<>();
-            for (Student s : app.shownStudents()) shown.add(s.id);
-            list.removeIf(s -> !shown.contains(s.id));
-            if (list.isEmpty()) { Ui.info(app.frame, "Nothing to export", "There are no students in the current view."); return; }
+        List<Student> list = currentView ? new ArrayList<>(app.shownStudents()) : app.store.all();
+        if (currentView && list.isEmpty()) {
+            Ui.info(app.frame, "Nothing to export", "There are no students in the current view.");
+            return;
         }
         Path listDir = studentsListDir();
         String base = (currentView ? "student_list_view_" : "student_list_all_") + LocalDate.now();
