@@ -75,7 +75,9 @@ public final class Ui {
     }
 
     public static JLabel label(String text, int style, float size, Color color) {
-        JLabel l = new JLabel(text);
+        JLabel l = new JLabel();
+        l.putClientProperty("html.disable", Boolean.TRUE);
+        l.setText(text);
         l.setFont(Theme.font(style, size));
         l.setForeground(color);
         return l;
@@ -278,6 +280,9 @@ public final class Ui {
     public static JComboBox<String> combo(String[] values, boolean editable) {
         JComboBox<String> c = new JComboBox<>(values);
         c.setEditable(editable);
+        DefaultListCellRenderer r = new DefaultListCellRenderer();
+        r.putClientProperty("html.disable", Boolean.TRUE);
+        c.setRenderer(r);
         return c;
     }
 

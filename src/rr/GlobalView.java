@@ -838,6 +838,16 @@ public final class GlobalView extends JPanel {
         return card;
     }
 
+    private static JLabel plainLeftLabel(String text, int style, float size, Color color) {
+        JLabel l = new JLabel();
+        l.putClientProperty("html.disable", Boolean.TRUE);
+        l.setText(text);
+        l.setFont(font(style, size));
+        l.setForeground(color);
+        l.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return l;
+    }
+
     private static JLabel leftLabel(String text, int style, float size, Color color) {
         JLabel l = new JLabel(text);
         l.setFont(font(style, size));
@@ -1176,14 +1186,12 @@ public final class GlobalView extends JPanel {
         info.setOpaque(false);
         info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
         info.setMinimumSize(new Dimension(0, 0));
-        JLabel nameLbl = leftLabel(s.name, Font.BOLD, 12f, hudText());
-        nameLbl.putClientProperty("html.disable", Boolean.TRUE);
+        JLabel nameLbl = plainLeftLabel(s.name, Font.BOLD, 12f, hudText());
         nameLbl.setMinimumSize(new Dimension(0, 0));
         String statusText = Util.nz(s.renewalStatus).isEmpty() ? "Not yet" : s.renewalStatus;
         String extra = !Util.nz(s.studyStatus).isEmpty() ? s.studyStatus : Util.dmy(s.visaExpiry);
         String subText = statusText + (extra.isEmpty() ? "" : " · " + extra);
-        JLabel subLbl = leftLabel(subText, Font.PLAIN, 10.5f, hudMuted());
-        subLbl.putClientProperty("html.disable", Boolean.TRUE);
+        JLabel subLbl = plainLeftLabel(subText, Font.PLAIN, 10.5f, hudMuted());
         subLbl.setMinimumSize(new Dimension(0, 0));
         info.add(nameLbl);
         info.add(subLbl);
@@ -1238,7 +1246,7 @@ public final class GlobalView extends JPanel {
         dot.setFont(font(Font.BOLD, 11f));
         dot.setForeground(dotCol);
 
-        JLabel nameLbl = new JLabel(s.name) {
+        JLabel nameLbl = new JLabel() {
             @Override public JToolTip createToolTip() {
                 JToolTip tip = super.createToolTip();
                 tip.putClientProperty("html.disable", Boolean.TRUE);
@@ -1246,6 +1254,7 @@ public final class GlobalView extends JPanel {
             }
         };
         nameLbl.putClientProperty("html.disable", Boolean.TRUE);
+        nameLbl.setText(s.name);
         nameLbl.setFont(font(Font.BOLD, 12f));
         nameLbl.setForeground(hudText());
         nameLbl.setMinimumSize(new Dimension(0, 0));
