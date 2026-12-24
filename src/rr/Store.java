@@ -247,6 +247,22 @@ public final class Store {
     }
     public synchronized int reminderMonths() { return getInt("visa_reminder_months", 3, 0, 24); }
 
+    // ---------- programme titles to choose from ----------
+    public synchronized List<String> programmes() {
+        List<String> out = new ArrayList<>();
+        try { for (Object o : Json.asList(Json.parse(get("programme_list", "[]")))) out.add(Json.str(o)); } catch (RuntimeException ignored) { }
+        return Util.distinctTitles(out);
+    }
+    public synchronized void setProgrammes(List<String> titles) { set("programme_list", Json.stringify(new ArrayList<Object>(Util.distinctTitles(titles)))); }
+    /** Adds titles that are not in the list yet. Returns how many were new. */
+    public synchronized int addProgrammes(List<String> titles) {
+        List<String> all = programmes();
+        int before = all.size();
+        all.addAll(titles);
+        setProgrammes(all);
+        return programmes().size() - before;
+    }
+
     // ---------- white-label university branding ----------
     public synchronized String uniName() { return get("uni_name", "").trim(); }
     public synchronized String uniCity() { String c = get("uni_city", "Kuala Lumpur").trim(); return c.isEmpty() ? "Kuala Lumpur" : c; }
@@ -369,25 +385,50 @@ public final class Store {
         save();
     }
 
+    /** Where the Back up button saves: "Backups" in the app's own folder. Daily backups keep their own setting (backupFolder). */
+    public Path manualBackupFolder() { return Util.appFolder().resolve("Backups"); }
+
+    /** The Back up button: a time-stamped copy in the app folder. These copies are never deleted automatically. */
+    public synchronized Path backupNow() throws IOException {
+        Path folder = manualBackupFolder();
+        Files.createDirectories(folder);
+        Path target = folder.resolve("renewal_backup_" + stamp() + ".json");
+        backupTo(target);
+        return target;
+    }
+
+    private static final DateTimeFormatter MANUAL_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
+    /** When a Back up button copy was made, or null for any other file. */
+    private static LocalDateTime manualBackupTime(String fileName) {
+        if (!fileName.matches("renewal_backup_\\d{8}_\\d{6}\\.json")) return null;
+        try { return LocalDateTime.parse(fileName.substring(15, 30), MANUAL_STAMP); } catch (DateTimeException e) { return null; }
+    }
+    private static LocalDateTime backupTime(Path p) {
+        String n = p.getFileName().toString();
+        LocalDateTime manual = manualBackupTime(n);
+        if (manual != null) return manual;
+        LocalDate d = parseBackupDate(n);
+        return d == null ? LocalDateTime.MIN : d.atStartOfDay();
+    }
+
     public record BackupInfo(Path path, String label, long size, Integer count) {}
 
     public synchronized List<BackupInfo> listAutoBackups() {
         List<BackupInfo> out = new ArrayList<>();
-        Path folder = backupFolder();
-        if (!Files.isDirectory(folder)) return out;
         List<Path> files = new ArrayList<>();
-        try (var ds = Files.newDirectoryStream(folder, "renewal_auto_*.json")) { for (Path p : ds) files.add(p); } catch (IOException e) { return out; }
-        files.sort(Comparator.comparing((Path p) -> {
-            LocalDate d = parseBackupDate(p.getFileName().toString());
-            return d != null ? d : LocalDate.MIN;
-        }).reversed());
+        for (Path folder : new LinkedHashSet<>(List.of(manualBackupFolder().toAbsolutePath().normalize(), backupFolder().toAbsolutePath().normalize()))) {
+            if (!Files.isDirectory(folder)) continue;
+            try (var ds = Files.newDirectoryStream(folder, "renewal_{auto,backup}_*.json")) { for (Path p : ds) files.add(p); } catch (IOException | DirectoryIteratorException ignored) { }
+        }
+        files.sort(Comparator.comparing(Store::backupTime).reversed());
         for (Path p : files) {
-            LocalDate d = parseBackupDate(p.getFileName().toString());
-            if (d == null) continue;
+            LocalDateTime when = backupTime(p);
+            if (when.equals(LocalDateTime.MIN)) continue;
+            boolean manual = manualBackupTime(p.getFileName().toString()) != null;
             try {
                 Integer count = null;
                 try { count = Json.asList(Json.asMap(Json.parse(Files.readString(p))).get("students")).size(); } catch (Exception ignored) { }
-                out.add(new BackupInfo(p, d.format(DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Util.EN)), Files.size(p), count));
+                out.add(new BackupInfo(p, when.format(DateTimeFormatter.ofPattern(manual ? "EEEE, dd MMMM yyyy, HH:mm" : "EEEE, dd MMMM yyyy", Util.EN)), Files.size(p), count));
             } catch (Exception ignored) { }
         }
         return out;
@@ -396,7 +437,7 @@ public final class Store {
     private static final Set<String> SAFE_RESTORE_SETTINGS = Set.of(
         "visa_reminder_months", "email_templates", "uni_name", "uni_city",
         "uni_email_label", "uni_lat", "uni_lng", "font_size",
-        "global_map_mode", "global_panels_hidden"
+        "global_map_mode", "global_panels_hidden", "programme_list"
     );
 
     /** Replaces everything with the backup after saving a safety copy. Only safe allow-listed settings are restored (never folder paths). */

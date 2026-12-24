@@ -10,6 +10,8 @@ public final class Student {
     public String studyStatus = "In Study", renewalStatus = "Not yet";
     /** Added in the newer file layout. Email = UniKL (student) email; personalEmail = the other one. */
     public String gender = "", intakeSemester = "", intakeAdmission = "", programme = "", mode = "", personalEmail = "";
+    /** Second phone (home country); "phone" is the local one. Expected completion is yyyy-MM-dd, or any text. */
+    public String phone2 = "", expectedCompletion = "";
     public String address1 = "", address2 = "", city = "", state = "", postcode = "";
 
     /** The address as one line, built from the parts (falls back to the old single-line address). */
@@ -38,7 +40,7 @@ public final class Student {
         s.lastResultReceived = lastResultReceived;
         s.gender = gender; s.intakeSemester = intakeSemester; s.intakeAdmission = intakeAdmission; s.programme = programme;
         s.mode = mode; s.personalEmail = personalEmail; s.address1 = address1; s.address2 = address2; s.city = city;
-        s.state = state; s.postcode = postcode;
+        s.state = state; s.postcode = postcode; s.phone2 = phone2; s.expectedCompletion = expectedCompletion;
         return s;
     }
 
@@ -73,6 +75,7 @@ public final class Student {
         m.put("gender", gender); m.put("intake_semester", intakeSemester); m.put("intake_admission", intakeAdmission);
         m.put("programme", programme); m.put("mode", mode); m.put("personal_email", personalEmail);
         m.put("address1", address1); m.put("address2", address2); m.put("city", city); m.put("state", state); m.put("postcode", postcode);
+        m.put("phone2", phone2); m.put("expected_completion", expectedCompletion);
         return m;
     }
 
@@ -99,6 +102,7 @@ public final class Student {
         s.mode = Json.str(m.get("mode")); s.personalEmail = Json.str(m.get("personal_email"));
         s.address1 = Json.str(m.get("address1")); s.address2 = Json.str(m.get("address2")); s.city = Json.str(m.get("city"));
         s.state = Json.str(m.get("state")); s.postcode = Json.str(m.get("postcode"));
+        s.phone2 = Json.str(m.get("phone2")); s.expectedCompletion = Json.str(m.get("expected_completion"));
         // older saves: one address line goes into "Address 1"; old study status names become the new ones
         if (s.address1.isEmpty() && s.address2.isEmpty() && s.city.isEmpty() && s.state.isEmpty() && s.postcode.isEmpty()) s.address1 = s.homeAddress;
         s.homeAddress = "";

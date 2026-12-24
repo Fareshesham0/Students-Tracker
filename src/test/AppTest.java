@@ -28,6 +28,8 @@ public final class AppTest {
         testImporterHomeAddressAndDedup();
         testStoreReliabilityAndIndexing();
         testXlsxFormatAndSafety();
+        testCompletionPhoneAndProgrammes();
+        testBackupButton();
         System.out.println("All " + passed + " tests passed.");
     }
 
@@ -198,6 +200,71 @@ public final class AppTest {
         } finally {
             deleteTree(tmpDir);
         }
+    }
+
+    private static void testCompletionPhoneAndProgrammes() throws Exception {
+        List<String> headers = List.of("STUDENT NAME", "STUDENT ID", "INTAKE ADMISSION", "EXPECTED DATE TO COMPLETE", "PROGRAMME TITLE", "HP NUMBER", "HOME COUNTRY PHONE");
+        Map<String, Integer> map = Importer.detectColumns(headers);
+        eq(map.get("expected_completion"), 3, "expected completion column detected");
+        eq(map.get("phone"), 5, "local phone column detected");
+        eq(map.get("phone2"), 6, "home country phone column detected");
+        Student s = Importer.normalizeRow(List.of("Ali", "S1", "01/09/2024", "30/06/2028", "Diploma in Multimedia", "0123", "'+967 777"), map);
+        eq(s.expectedCompletion, "2028-06-30", "completion date normalised");
+        eq(s.phone2, "+967 777", "home country phone keeps its plus sign");
+        eq(Importer.normalizeRow(List.of("Ali", "S1", "", "June 2028", "", "", ""), map).expectedCompletion, "June 2028", "completion text kept");
+        Student back = Student.fromMap(s.toMap());
+        eq(back.expectedCompletion + back.phone2, "2028-06-30+967 777", "new fields survive save and load");
+        eq(s.copy().expectedCompletion + s.copy().phone2, "2028-06-30+967 777", "new fields survive undo copy");
+        eq(Student.fromMap(new HashMap<>()).expectedCompletion, "", "older data files load without the new fields");
+        Student old = back.copy();
+        old.phone2 = ""; old.expectedCompletion = "";
+        eq(Importer.changes(s, old).keySet().toString(), "[phone2, expected_completion]", "import sees new details as changes");
+
+        List<List<String>> file = List.of(List.of("NO", "PROGRAMME TITLE", "LEVEL", "NOTE"), List.of("1", "Diploma in Animation", "Diploma", ""),
+            List.of("2", "Master in  Computer Science", "Master", ""), List.of("3", "master in computer science", "Master", "ODL"), List.of("4", " ", "", ""));
+        check(Importer.isProgrammeList(file), "programme file recognised");
+        check(!Importer.isProgrammeList(List.of(headers, List.of("Ali"))), "student file is not a programme file");
+        eq(Importer.programmeTitles(file).toString(), "[Diploma in Animation, Master in Computer Science]", "titles tidied, repeats dropped");
+        eq(Importer.programmeTitles(List.of(List.of("A", "B"))), null, "file without the heading gives null");
+        Path tmpDir = Files.createTempDirectory("rr_test_prog");
+        try {
+            Store st = new Store(tmpDir);
+            eq(st.addProgrammes(Importer.programmeTitles(file)), 2, "two titles added");
+            eq(st.addProgrammes(List.of("DIPLOMA IN ANIMATION", "Diploma in Multimedia")), 1, "existing title not added twice");
+            check(st.save(), "programme list saved");
+            eq(new Store(tmpDir).programmes().size(), 3, "programme list reloads");
+        } finally { deleteTree(tmpDir); }
+    }
+
+    private static void testBackupButton() throws Exception {
+        Path tmpDir = Files.createTempDirectory("rr_test_backup");
+        try {
+            System.setProperty("jpackage.app-path", tmpDir.resolve("my app").resolve("Students Tracker.exe").toString());
+            Path chosen = tmpDir.resolve("my app").resolve("Backups"), daily = tmpDir.resolve("daily");
+            Store st = new Store(tmpDir.resolve("data"));
+            st.set("auto_backup_dir", daily.toString());
+            st.set("auto_backup_keep", "1");
+            Student s = new Student();
+            s.name = "Zara"; s.phone2 = "+967 1";
+            st.add(s);
+            Path p = st.backupNow();
+            eq(p.getParent(), chosen, "Back up saves in Backups inside the app folder");
+            check(!st.get("last_backup_at", "").isEmpty(), "last backup time updated");
+            Files.writeString(chosen.resolve("renewal_backup_before_restore_20261203_122909.json"), "{}");
+            Files.createDirectories(daily);
+            Files.copy(p, daily.resolve("renewal_auto_01122026.json"));
+            Files.copy(p, daily.resolve("renewal_backup_20261201_100000.json"));
+            Path auto = st.runAutoBackup(true, true);
+            eq(auto.getParent(), daily, "daily backups stay in their own folder");
+            check(Files.exists(p) && Files.exists(daily.resolve("renewal_backup_20261201_100000.json")) && !Files.exists(daily.resolve("renewal_auto_01122026.json")), "daily clean-up keeps Back up copies");
+            List<Store.BackupInfo> list = st.listAutoBackups();
+            eq(list.size(), 3, "Restore lists backups from both folders");
+            eq(list.get(0).path(), p, "newest backup first");
+            eq(list.get(0).count(), 1, "backup holds the student");
+            st.remove(s.id);
+            st.restoreFrom(p);
+            eq(st.all().get(0).phone2, "+967 1", "Back up copy restores");
+        } finally { System.clearProperty("jpackage.app-path"); deleteTree(tmpDir); }
     }
 
     private static void deleteTree(Path dir) throws IOException {

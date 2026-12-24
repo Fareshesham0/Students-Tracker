@@ -31,9 +31,24 @@ public final class Dialogs extends DataDialogs {
         JDialog d = Ui.dialog(app.frame, rec != null ? "Edit student" : "Add student", 640, 740);
         Student s = rec != null ? rec : new Student();
         Ui.Form f = new Ui.Form();
-        JTextField name = Ui.field(s.name, 30), sid = Ui.field(s.studentId, 30), email = Ui.field(s.email, 30), phone = Ui.field(s.phone, 30), pemail = Ui.field(s.personalEmail, 30),
+        JTextField name = Ui.field(s.name, 30), sid = Ui.field(s.studentId, 30), email = Ui.field(s.email, 30), phone = Ui.field(s.phone, 30), phone2 = Ui.field(s.phone2, 30), pemail = Ui.field(s.personalEmail, 30),
             a1 = Ui.field(s.address1, 30), a2 = Ui.field(s.address2, 30), cityF = Ui.field(s.city, 30), stateF = Ui.field(s.state, 30), postF = Ui.field(s.postcode, 30),
-            semF = Ui.field(s.intakeSemester, 30), admF = Ui.field(s.intakeAdmission, 30), progF = Ui.field(s.programme, 30);
+            semF = Ui.field(s.intakeSemester, 30), admF = Ui.field(s.intakeAdmission, 30), expF = Ui.field(Util.dmy(s.expectedCompletion), 30);
+        JComboBox<String> progBox = new Ui.WideCombo(app.programmeChoices().toArray(new String[0]));
+        progBox.setEditable(true);   // choose from the list, or write one that isn't in it
+        progBox.setSelectedItem(s.programme);
+        progBox.setPreferredSize(new Dimension(Theme.px(200), semF.getPreferredSize().height));
+        progBox.setMinimumSize(progBox.getPreferredSize());
+        if (progBox.getEditor().getEditorComponent() instanceof JTextField tf) tf.setCaretPosition(0);   // show the start of a long title
+        JPanel progRow = new JPanel(new BorderLayout(6, 0));
+        progRow.setOpaque(false);
+        progRow.add(progBox, BorderLayout.CENTER);
+        progRow.add(Ui.button("Edit list…", () -> {
+            Object typed = progBox.getEditor().getItem();
+            programmes(app, d);
+            progBox.setModel(new DefaultComboBoxModel<>(app.programmeChoices().toArray(new String[0])));
+            progBox.setSelectedItem(typed);
+        }), BorderLayout.EAST);
         JComboBox<String> gender = Ui.combo(Util.GENDERS, false);
         gender.setSelectedItem(s.gender);
         JComboBox<String> modeBox = Ui.combo(Util.MODES, true);
@@ -46,8 +61,8 @@ public final class Dialogs extends DataDialogs {
         JComboBox<String> renewal = Ui.combo(Util.RENEWAL_STATUSES, false);
         renewal.setSelectedItem(Arrays.asList(Util.RENEWAL_STATUSES).contains(s.renewalStatus) ? s.renewalStatus : Util.RENEWAL_STATUSES[0]);
         f.add("Student name *", name); f.add("Student ID", sid); f.add("Country (citizenship)", country); f.add("Gender", gender);
-        f.add("Student status", study); f.add("Intake semester", semF); f.add("Intake admission", admF); f.add("Programme title", progF); f.add("Mode (write anything)", modeBox);
-        f.add(app.store.uniEmailLabel() + " (student email)", email); f.add("Personal email", pemail); f.add("HP number / phone", phone);
+        f.add("Student status", study); f.add("Intake semester", semF); f.add("Intake admission", admF); f.add("Expected date to complete", expF); f.add("Programme title", progRow); f.add("Mode (write anything)", modeBox);
+        f.add(app.store.uniEmailLabel() + " (student email)", email); f.add("Personal email", pemail); f.add("HP number / phone (local)", phone); f.add("Phone number (home country)", phone2);
         f.add("Address 1", a1); f.add("Address 2", a2); f.add("City", cityF); f.add("State", stateF); f.add("Postcode", postF);
         f.add("Visa expiry (date or any text)", visa);
         f.add("Passport number", pass); f.add("Passport expiry (date or any text)", pexp); f.add("Notes", notes); f.add("Other missing documents (comma separated)", custom);
@@ -87,10 +102,11 @@ public final class Dialogs extends DataDialogs {
             Student before = rec != null ? rec.copy() : null;
             Student t = rec != null ? rec : new Student();
             t.name = nm; t.studentId = sid.getText().trim(); t.country = countryText; t.studyStatus = (String) study.getSelectedItem(); t.email = email.getText().trim();
-            t.phone = phone.getText().trim(); t.visaExpiry = v;
+            t.phone = phone.getText().trim(); t.phone2 = phone2.getText().trim(); t.visaExpiry = v;
             t.personalEmail = pemail.getText().trim(); t.gender = String.valueOf(gender.getSelectedItem() == null ? "" : gender.getSelectedItem());
             t.mode = String.valueOf(modeBox.getEditor().getItem() == null ? "" : modeBox.getEditor().getItem()).trim();
-            t.intakeSemester = semF.getText().trim(); t.intakeAdmission = admF.getText().trim(); t.programme = progF.getText().trim();
+            t.intakeSemester = semF.getText().trim(); t.intakeAdmission = admF.getText().trim(); t.expectedCompletion = Util.parseDate(expF.getText().trim());
+            t.programme = String.valueOf(progBox.getEditor().getItem() == null ? "" : progBox.getEditor().getItem()).trim();
             t.address1 = a1.getText().trim(); t.address2 = a2.getText().trim(); t.city = cityF.getText().trim(); t.state = stateF.getText().trim(); t.postcode = postF.getText().trim();
             t.homeAddress = ""; t.passportNumber = pass.getText().trim(); t.passportExpiry = pe;
             t.notes = notes.getText().trim(); t.customMissingDocuments = custom.getText().trim();
@@ -99,9 +115,9 @@ public final class Dialogs extends DataDialogs {
             t.formsReceived = cSlip.isSelected(); t.lastResultReceived = cResult.isSelected(); t.otherDocumentsReceived = cOther.isSelected();
             if (before != null) {
                 st.record(t, "Name", before.name, t.name); st.record(t, "Student ID", before.studentId, t.studentId); st.record(t, "Study status", before.studyStatus, t.studyStatus);
-                st.record(t, "Email", before.email, t.email); st.record(t, "Phone", before.phone, t.phone); st.record(t, "Home address", before.fullAddress(), t.fullAddress()); st.record(t, "Personal email", before.personalEmail, t.personalEmail);
+                st.record(t, "Email", before.email, t.email); st.record(t, "Phone", before.phone, t.phone); st.record(t, "Home country phone", before.phone2, t.phone2); st.record(t, "Home address", before.fullAddress(), t.fullAddress()); st.record(t, "Personal email", before.personalEmail, t.personalEmail);
                 st.record(t, "Gender", before.gender, t.gender); st.record(t, "Intake semester", before.intakeSemester, t.intakeSemester);
-                st.record(t, "Intake admission", before.intakeAdmission, t.intakeAdmission); st.record(t, "Programme", before.programme, t.programme); st.record(t, "Mode", before.mode, t.mode);
+                st.record(t, "Intake admission", before.intakeAdmission, t.intakeAdmission); st.record(t, "Expected date to complete", before.expectedCompletion, t.expectedCompletion); st.record(t, "Programme", before.programme, t.programme); st.record(t, "Mode", before.mode, t.mode);
                 st.record(t, "Country", before.country, t.country); st.record(t, "Passport expiry", before.passportExpiry, t.passportExpiry); st.record(t, "Visa expiry", before.visaExpiry, t.visaExpiry);
                 st.record(t, "Passport number", before.passportNumber, t.passportNumber); st.record(t, "Notes", before.notes, t.notes);
                 st.record(t, "Other missing documents", before.customMissingDocuments, t.customMissingDocuments);
@@ -140,8 +156,8 @@ public final class Dialogs extends DataDialogs {
         JPanel c = Ui.vbox();
         LocalDate due = Util.reminderDate(r.visaExpiry, st.reminderMonths());
         Ui.addAll(c, Ui.copyable(r.name, Font.BOLD, 22f, TEXT), Ui.copyable("Student ID: " + (r.studentId.isEmpty() ? "—" : r.studentId), Font.PLAIN, 13f, c("#617485")), Ui.gap(10));
-        String[][] vals = {{st.uniEmailLabel(), dash(r.email)}, {"Personal email", dash(r.personalEmail)}, {"HP number / phone", dash(r.phone)}, {"Gender", dash(r.gender)},
-            {"Country (citizenship)", dash(r.country)}, {"Student status", dash(r.studyStatus)}, {"Intake semester", dash(r.intakeSemester)}, {"Intake admission", dash(r.intakeAdmission)},
+        String[][] vals = {{st.uniEmailLabel(), dash(r.email)}, {"Personal email", dash(r.personalEmail)}, {"HP number / phone (local)", dash(r.phone)}, {"Phone number (home country)", dash(r.phone2)},
+            {"Gender", dash(r.gender)}, {"Country (citizenship)", dash(r.country)}, {"Student status", dash(r.studyStatus)}, {"Intake semester", dash(r.intakeSemester)}, {"Intake admission", dash(r.intakeAdmission)}, {"Expected date to complete", dash(Util.dmy(r.expectedCompletion))},
             {"Programme title", dash(r.programme)}, {"Mode", dash(r.mode)}, {"Address 1", dash(r.address1)}, {"Address 2", dash(r.address2)},
             {"City", dash(r.city)}, {"State", dash(r.state)}, {"Postcode", dash(r.postcode)}, {"Home address (combined)", dash(r.fullAddress())},
             {"Application status", r.renewalStatus.isEmpty() ? "Not yet" : r.renewalStatus}, {"Visa expiry", dash(Util.dmy(r.visaExpiry))}, {"Email reminder", due == null ? "—" : Util.fmtDMY(due)},
