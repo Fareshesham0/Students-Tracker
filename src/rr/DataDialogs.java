@@ -35,11 +35,15 @@ public class DataDialogs {
         return Paths.get(fd.getDirectory(), fd.getFile());
     }
 
-    static Path studentsListDir() {
-        Path dir = Paths.get("").toAbsolutePath().resolve("Students Lists");
+    static Path studentsListDir() { return appSubfolder("Students Lists", "Students Tracker Lists"); }
+    static Path pdfsDir() { return appSubfolder("PDFs", "Students Tracker PDFs"); }
+
+    /** A folder next to the app, or one in Documents when the app's own folder can't be written to. */
+    private static Path appSubfolder(String name, String documentsName) {
+        Path dir = Util.appFolder().resolve(name);
         try { Files.createDirectories(dir); return dir; }
         catch (Exception ex) {
-            Path fallback = Paths.get(System.getProperty("user.home"), "Documents", "Students Tracker Lists");
+            Path fallback = Paths.get(System.getProperty("user.home"), "Documents", documentsName);
             try { Files.createDirectories(fallback); } catch (Exception ignored) { }
             return fallback;
         }
@@ -73,7 +77,7 @@ public class DataDialogs {
 
     // ------------------------------------------------------------ help
     static final String[][] HELP_STEPS = {
-        {"1.  Import your students", "Click Import on the Student list tab and choose your Excel, CSV or Word file. Match the columns, check the preview, then import. You can import again later to update details such as email or country. Not sure how your file should look? Save a blank Excel template with the button below."},
+        {"1.  Import your students", "Click Import on the Student list tab and choose your Excel, CSV or Word file. Match the columns, check the preview, then import. You can import again later to update details such as email or country. Not sure how your file should look? Save a blank Excel template with the button below. To choose programme titles from a list, import an Excel file with a PROGRAMME TITLE column under Programme titles."},
         {"2.  Check the dashboard", "The Dashboard shows who needs an email today, missing documents, passports expiring soon, visa expiries by month and students by country. Click any card or bar to see those students."},
         {"3.  Send visa emails", "On the Student list, tick the boxes next to the students and click Draft email. Choose a message, check who it goes to, and open the drafts in your email app. Tick 'mark as sent' to remember who has been emailed. Edit your messages under Email templates."},
         {"4.  Track each renewal", "Click a student's Application status cell to move it along the steps, and set the Complete and Online payment cells to Yes or No. When a renewal is Done the student stays in the list (nothing is archived automatically). When the next visa is issued, tick the student and click Next renewal: enter the new visa date and tracking starts again. Use Archive only for students you want to put away."},
@@ -123,14 +127,14 @@ public class DataDialogs {
     static void saveTemplate(Component parent) {
         Path p = saveFile(parent, "Save a blank import template", "student_import_template.xlsx");
         if (p == null) return;
-        List<String> headers = List.of("STUDENT ID", "STUDENT NAME", "CITIZENSHIP STS", "passport number", "GENDER", "INTAKE SEMESTER", "INTAKE ADMISSION", "PROGRAMME TITLE", "MODE", "STUDENT STATUS", "ADDRESS01", "ADDRESS02", "CITY", "STATE", "POSTCODE", "HP NUMBER", "EMAIL ADD", "EMAIL1 ADD", "Passport Expiry Dat", "Visa Expiry Date");
+        List<String> headers = List.of("STUDENT ID", "STUDENT NAME", "CITIZENSHIP STS", "passport number", "GENDER", "INTAKE SEMESTER", "INTAKE ADMISSION", "EXPECTED DATE TO COMPLETE", "PROGRAMME TITLE", "MODE", "STUDENT STATUS", "ADDRESS01", "ADDRESS02", "CITY", "STATE", "POSTCODE", "HP NUMBER", "HOME COUNTRY PHONE", "EMAIL ADD", "EMAIL1 ADD", "Passport Expiry Dat", "Visa Expiry Date");
         List<List<Object>> guide = new ArrayList<>();
         String[][] g = {{"STUDENT NAME", "Required. One student per row."}, {"Visa Expiry", "A date such as 2027-03-15 or 15/03/2027 drives the reminders. Any other text is kept as written."},
             {"Passport Expiry", "A date (warned about within about 6 months) or any text."}, {"Country", "The student's country, for example Indonesia. Use the same spelling each time."},
-            {"Student Status", "In Study, Defer (NonMC), Deferred (UnReg), VIVA (PG), Extended VIVA (PG), Study Completed or Quitted."}, {"Gender", "Female or Male."}, {"Mode", "By Research or By Course work, or type your own."}, {"Address", "Address 1, Address 2, City, State and Postcode go in their own columns. The app joins them into one Home address."}, {"Email", "EMAIL ADD is the UniKL (student) email. EMAIL1 ADD is the personal email."}, {"Tip", "Extra columns in your own file are fine. You choose which column is which when you import."}};
+            {"Student Status", "In Study, Defer (NonMC), Deferred (UnReg), VIVA (PG), Extended VIVA (PG), Study Completed or Quitted."}, {"Expected Date To Complete", "A date such as 30/06/2028, or any text."}, {"Phone", "HP NUMBER is the local number. HOME COUNTRY PHONE is the number from the student's own country."}, {"Gender", "Female or Male."}, {"Mode", "By Research or By Course work, or type your own."}, {"Address", "Address 1, Address 2, City, State and Postcode go in their own columns. The app joins them into one Home address."}, {"Email", "EMAIL ADD is the UniKL (student) email. EMAIL1 ADD is the personal email."}, {"Tip", "Extra columns in your own file are fine. You choose which column is which when you import."}};
         for (String[] r : g) guide.add(new ArrayList<>(List.of(r[0], r[1])));
         try {
-            Xlsx.writeWorkbook(p, List.of(new Xlsx.Sheet("Students", headers, new ArrayList<>(), Set.of(18, 19)), new Xlsx.Sheet("How to fill", List.of("Column", "What to put there"), guide)));
+            Xlsx.writeWorkbook(p, List.of(new Xlsx.Sheet("Students", headers, new ArrayList<>(), Set.of(7, 20, 21)), new Xlsx.Sheet("How to fill", List.of("Column", "What to put there"), guide)));
             Ui.info(parent, "Template saved", "A blank template was saved to:\n" + p);
         } catch (IOException e) { Ui.error(parent, "Couldn't save the template", e.getMessage()); }
     }
@@ -332,7 +336,15 @@ public class DataDialogs {
 
     // ------------------------------------------------------------ backups
     public static void backupNow(App app) {
-        Path p = saveFile(app.frame, "Back up student data", "renewal_backup_" + Store.stamp() + ".json");
+        try {
+            Path p = app.store.backupNow();
+            app.updateBackupNotice();
+            Ui.info(app.frame, "Backup complete", "Your student list and email settings were backed up to:\n" + p + "\n\nYou can bring it back with Restore.");
+            return;
+        } catch (IOException | RuntimeException e) {
+            Ui.error(app.frame, "Backup couldn't be saved", "The app's backup folder can't be used right now:\n" + app.store.manualBackupFolder() + "\n\nChoose another place for this backup.\n\n" + e.getMessage());
+        }
+        Path p = saveFile(app.frame, "Back up student data", app.store.dir, "renewal_backup_" + Store.stamp() + ".json");
         if (p == null) return;
         if (p.toAbsolutePath().equals(app.store.file.toAbsolutePath())) { Ui.error(app.frame, "Choose a different file", "A backup needs a different filename from the live student list."); return; }
         try {
@@ -397,10 +409,10 @@ public class DataDialogs {
         JPanel c = new JPanel(new BorderLayout(0, 8));
         c.setOpaque(false);
         JPanel head = Ui.vbox();
-        Ui.addAll(head, Ui.title("Restore from a backup", 20f), Ui.gap(2), Ui.wrap("Pick one of your automatic daily backups, or browse for a backup file. Your current list is saved as a safety copy first.", 620, 13f, MUTED));
+        Ui.addAll(head, Ui.title("Restore from a backup", 20f), Ui.gap(2), Ui.wrap("Pick one of your backups, or browse for a backup file. Your current list is saved as a safety copy first.", 620, 13f, MUTED));
         c.add(head, BorderLayout.NORTH);
         c.add(Ui.scroll(t), BorderLayout.CENTER);
-        if (backups.isEmpty()) c.add(Ui.wrap("No automatic backups found yet. They are created once a day while the app is open (see Auto backup).", 620, 12f, MUTED), BorderLayout.SOUTH);
+        if (backups.isEmpty()) c.add(Ui.wrap("No backups found yet. One is created every day while the app is open (see Auto backup), or click Back up.", 620, 12f, MUTED), BorderLayout.SOUTH);
         Ui.dialogBody(d, c,
             Ui.button("Browse for a file…", () -> { Path p = openFile(app, "Choose a renewal app backup"); if (p != null && restoreFrom(app, p)) d.dispose(); }),
             Ui.button("Restore selected", Ui.Kind.PRIMARY, () -> {
@@ -423,8 +435,79 @@ public class DataDialogs {
         } catch (IOException e) { Ui.error(app.frame, "Restore couldn't be completed", "The current data was left in place.\n\n" + e.getMessage()); return false; }
     }
 
+    // ------------------------------------------------------------ programme titles
+    /** Reads a .csv, .xlsx or .docx table. */
+    static List<List<String>> readTable(Path path) throws Exception {
+        String lower = path.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".csv")) {
+            if (Files.size(path) > 50L * 1024 * 1024) throw new IOException("The file is too large to import safely (over 50 MB).");
+            String csvText;
+            try { csvText = Files.readString(path, StandardCharsets.UTF_8); }
+            catch (java.nio.charset.MalformedInputException mie) { csvText = Files.readString(path, java.nio.charset.Charset.forName("windows-1252")); }
+            return Util.parseCsv(csvText);
+        }
+        return lower.endsWith(".xlsx") ? Xlsx.readXlsx(path) : Xlsx.readDocx(path);
+    }
+
+    /** Adds the titles in the file to the programme list and says what happened. Returns false when it has none. */
+    static boolean addProgrammeTitles(App app, Component parent, List<List<String>> rows) {
+        List<String> titles = Importer.programmeTitles(rows);
+        if (titles == null || titles.isEmpty()) {
+            Ui.error(parent, "No programme titles found", "The file needs a column with the heading PROGRAMME TITLE and one title per row.");
+            return false;
+        }
+        int added = app.store.addProgrammes(titles);
+        if (!app.saveStore()) return false;
+        Ui.info(parent, "Programme titles", "Added " + Util.plural(added, "programme title") + "." + (added < titles.size() ? "\n" + (titles.size() - added) + " already in the list." : "") + "\n\nYou can now choose them when you add or edit a student.");
+        return true;
+    }
+
+    /** The list of titles offered under Programme title. Changing it never changes a student. */
+    public static void programmes(App app, Component parent) {
+        JDialog d = Ui.dialog(Ui.windowOf(parent), "Programme titles", 640, 560);
+        DefaultListModel<String> m = new DefaultListModel<>();
+        JList<String> list = new JList<>(m);
+        DefaultListCellRenderer lr = new DefaultListCellRenderer();
+        lr.putClientProperty("html.disable", Boolean.TRUE);
+        list.setCellRenderer(lr);
+        list.setBackground(CARD); list.setForeground(TEXT);
+        JLabel count = Ui.muted(" ");
+        Runnable fill = () -> { m.clear(); for (String p : app.store.programmes()) m.addElement(p); count.setText(Util.plural(m.size(), "programme title")); };
+        fill.run();
+        JPanel head = Ui.vbox();
+        Ui.addAll(head, Ui.title("Programme titles", 17f), Ui.muted("These are the titles you can choose for a student."), Ui.muted("Import a file that has a PROGRAMME TITLE column, or add them one by one."), count);
+        JPanel c = new JPanel(new BorderLayout(0, 8));
+        c.setOpaque(false);
+        c.add(head, BorderLayout.NORTH);
+        c.add(Ui.scroll(list), BorderLayout.CENTER);
+        Ui.dialogBody(d, c, Ui.button("Import from file…", Ui.Kind.PRIMARY, () -> {
+            FileDialog fd = new FileDialog(d, "Choose a file with programme titles", FileDialog.LOAD);
+            fd.setFile("*.xlsx;*.csv;*.docx");
+            fd.setVisible(true);
+            if (fd.getFile() == null) return;
+            try { addProgrammeTitles(app, d, readTable(Paths.get(fd.getDirectory(), fd.getFile()))); fill.run(); }
+            catch (Exception e) { Ui.error(d, "Couldn't read the file", String.valueOf(e.getMessage())); }
+        }), Ui.button("Add…", () -> {
+            String t = JOptionPane.showInputDialog(d, "Programme title:", "Add a programme title", JOptionPane.PLAIN_MESSAGE);
+            if (t == null || t.isBlank()) return;
+            app.store.addProgrammes(List.of(t));
+            app.saveStore();
+            fill.run();
+        }), Ui.button("Remove selected", () -> {
+            List<String> gone = list.getSelectedValuesList();
+            if (gone.isEmpty()) { Ui.info(d, "Select a title", "Choose one or more titles in the list first."); return; }
+            if (!Ui.confirm(d, "Remove programme titles", "Remove " + Util.plural(gone.size(), "title") + " from this list?\n\nStudents who already have the title keep it.")) return;
+            List<String> left = app.store.programmes();
+            left.removeAll(gone);
+            app.store.setProgrammes(left);
+            app.saveStore();
+            fill.run();
+        }), Ui.button("Close", d::dispose));
+        d.setVisible(true);
+    }
+
     // ------------------------------------------------------------ export
-    static final List<String> EXPORT_HEADERS = List.of("Name", "Student ID", "Study Status", "Email", "Phone / Extension", "Home Address", "Visa Expiry", "Visa Reminder Date", "Passport Number", "Email Status", "Email Sent Date", "Renewal Status", "Passport Returned", "Documents Received", "Passport Received", "Application Submitted", "Renewal Complete", "Notes", "Checklist Passport Received", "Visa Copy Received", "Attendance Slip Received", "Last Result Received", "Other Required Documents Received", "Additional Missing Documents", "Archived", "Country", "Passport Expiry", "Personal Email", "Gender", "Intake Semester", "Intake Admission", "Programme Title", "Mode", "Address 1", "Address 2", "City", "State", "Postcode", "Online Payment");
+    static final List<String> EXPORT_HEADERS = List.of("Name", "Student ID", "Study Status", "Email", "Phone / Extension", "Home Address", "Visa Expiry", "Visa Reminder Date", "Passport Number", "Email Status", "Email Sent Date", "Renewal Status", "Passport Returned", "Documents Received", "Passport Received", "Application Submitted", "Renewal Complete", "Notes", "Checklist Passport Received", "Visa Copy Received", "Attendance Slip Received", "Last Result Received", "Other Required Documents Received", "Additional Missing Documents", "Archived", "Country", "Passport Expiry", "Personal Email", "Gender", "Intake Semester", "Intake Admission", "Expected Date to Complete", "Programme Title", "Mode", "Address 1", "Address 2", "City", "State", "Postcode", "Online Payment", "Home Country Phone");
 
     public static void export(App app, boolean currentView) {
         List<Student> list = currentView ? new ArrayList<>(app.shownStudents()) : app.store.all();
@@ -443,7 +526,7 @@ public class DataDialogs {
             LocalDate due = Util.reminderDate(s.visaExpiry, months);
             rows.add(new ArrayList<>(Arrays.asList(s.name, s.studentId, s.studyStatus, s.email, s.phone, s.fullAddress(), s.visaExpiry, due == null ? "" : due.toString(), s.passportNumber,
                 s.emailSent ? "Sent" : "Not sent", s.emailSentDate, s.renewalStatus, yn(s.passportReturned), yn(s.documentsReceived), yn(s.passportReceived), yn(s.applicationSubmitted), yn(s.renewalComplete),
-                s.notes, yn(s.checklistPassportReceived), yn(s.photoReceived), yn(s.formsReceived), yn(s.lastResultReceived), yn(s.otherDocumentsReceived), s.customMissingDocuments, yn(s.archived), s.country, s.passportExpiry, s.personalEmail, s.gender, s.intakeSemester, s.intakeAdmission, s.programme, s.mode, s.address1, s.address2, s.city, s.state, s.postcode, yn(s.onlinePayment))));
+                s.notes, yn(s.checklistPassportReceived), yn(s.photoReceived), yn(s.formsReceived), yn(s.lastResultReceived), yn(s.otherDocumentsReceived), s.customMissingDocuments, yn(s.archived), s.country, s.passportExpiry, s.personalEmail, s.gender, s.intakeSemester, s.intakeAdmission, s.expectedCompletion, s.programme, s.mode, s.address1, s.address2, s.city, s.state, s.postcode, yn(s.onlinePayment), s.phone2)));
         }
         try {
             String lower = p.getFileName().toString().toLowerCase(Locale.ROOT);
@@ -456,7 +539,7 @@ public class DataDialogs {
                 kind = "CSV";
             } else {
                 if (!lower.endsWith(".xlsx")) p = p.resolveSibling(p.getFileName() + ".xlsx");
-                Xlsx.writeWorkbook(p, List.of(new Xlsx.Sheet("Students", EXPORT_HEADERS, rows, Set.of(6, 7, 10, 26))));
+                Xlsx.writeWorkbook(p, List.of(new Xlsx.Sheet("Students", EXPORT_HEADERS, rows, Set.of(6, 7, 10, 26, 31))));
                 kind = "Excel workbook";
             }
             Ui.info(app.frame, "Export complete", "Your student list was saved as a " + kind + ":\n" + p);

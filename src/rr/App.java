@@ -42,15 +42,15 @@ public final class App {
         for (String m : Util.MONTHS) f.add(m + " renewals");
         FILTERS = f.toArray(new String[0]);
     }
-    static final String[] KEYS = {"tick", "name", "student_id", "country", "study_status", "email", "phone", "home_address", "visa", "reminder", "passport", "passport_expiry", "passport_returned", "documents", "complete", "personal_email", "gender", "intake_semester", "intake_admission", "programme", "mode", "online_payment"};
-    static final String[] LABELS = {"□ #", "Student", "Student ID", "Country", "Study status", "University email", "HP number", "Home address", "Visa expiry", "Email reminder", "Passport number", "Passport expiry", "Passport returned", "Application status", "Complete", "Personal email", "Gender", "Intake semester", "Intake admission", "Programme title", "Mode", "Online payment"};
-    static final int[] WIDTHS = {76, 190, 125, 130, 150, 230, 125, 280, 120, 145, 160, 135, 130, 205, 95, 220, 80, 120, 120, 260, 120, 120};
+    static final String[] KEYS = {"tick", "name", "student_id", "country", "study_status", "email", "phone", "home_address", "visa", "reminder", "passport", "passport_expiry", "passport_returned", "documents", "complete", "personal_email", "gender", "intake_semester", "intake_admission", "expected_completion", "programme", "mode", "online_payment"};
+    static final String[] LABELS = {"□ #", "Student", "Student ID", "Country", "Study status", "University email", "HP number", "Home address", "Visa expiry", "Email reminder", "Passport number", "Passport expiry", "Passport returned", "Application status", "Complete", "Personal email", "Gender", "Intake semester", "Intake admission", "Expected date to complete", "Programme title", "Mode", "Online payment"};
+    static final int[] WIDTHS = {76, 190, 125, 130, 150, 230, 125, 280, 120, 145, 160, 135, 130, 205, 95, 220, 80, 120, 120, 195, 260, 120, 120};
     static final Map<String, String> SORTABLE = Map.ofEntries(Map.entry("name", "Student"), Map.entry("student_id", "Student ID"), Map.entry("study_status", "Study status"),
         Map.entry("visa", "Visa expiry"), Map.entry("documents", "Renewal progress"), Map.entry("country", "Country"), Map.entry("home_address", "Home address"),
         Map.entry("email", "University email"), Map.entry("personal_email", "Personal email"), Map.entry("gender", "Gender"), Map.entry("intake_semester", "Intake semester"),
-        Map.entry("intake_admission", "Intake admission"), Map.entry("programme", "Programme title"), Map.entry("mode", "Mode"), Map.entry("passport", "Passport number"),
+        Map.entry("intake_admission", "Intake admission"), Map.entry("expected_completion", "Expected date to complete"), Map.entry("programme", "Programme title"), Map.entry("mode", "Mode"), Map.entry("passport", "Passport number"),
         Map.entry("passport_expiry", "Passport expiry"), Map.entry("phone", "HP number"));
-    static final Set<String> EDITABLE = Set.of("study_status", "passport_returned", "documents", "complete", "online_payment", "mode");
+    static final Set<String> EDITABLE = Set.of("study_status", "passport_returned", "documents", "complete", "online_payment", "mode", "programme");
 
     public App(Store store) {
         this.store = store;
@@ -181,7 +181,7 @@ public final class App {
         bulkBtn = Ui.button("Bulk actions", () -> Dialogs.bulk(this, emailable()));
         nextBtn = Ui.button("Next renewal", () -> Dialogs.nextRenewal(this, emailable()));
         nextBtn.setToolTipText("Start the next visa renewal for the ticked or selected students: new visa date, progress reset");
-        row1.add(Ui.group("Students", Ui.button("Import", this::importFile), Ui.button("Add", Ui.Kind.PRIMARY, () -> editStudent(null)), editBtn, removeBtn, bulkBtn, nextBtn));
+        row1.add(Ui.group("Students", Ui.button("Import", this::importFile), Ui.button("Programme titles", () -> Dialogs.programmes(this, frame)), Ui.button("Add", Ui.Kind.PRIMARY, () -> editStudent(null)), editBtn, removeBtn, bulkBtn, nextBtn));
         row1.add(Ui.group("Export", Ui.button("Full list", () -> Dialogs.export(this, false)), Ui.button("Shown only", () -> Dialogs.export(this, true))));
         filterBox = Ui.combo(FILTERS, false);
         String savedFilter = store.get("last_view_filter", "Today");
@@ -338,10 +338,11 @@ public final class App {
                 out = numbered;
                 out.addAll(missing);
             }
-            case "passport_expiry" -> {
+            case "passport_expiry", "expected_completion" -> {
+                java.util.function.Function<Student, LocalDate> date = s -> Util.asDate(sortColumn.equals("passport_expiry") ? s.passportExpiry : s.expectedCompletion);
                 List<Student> dated = new ArrayList<>(), undated = new ArrayList<>();
-                for (Student s : out) (Util.asDate(s.passportExpiry) != null ? dated : undated).add(s);
-                Comparator<Student> cmp = Comparator.comparing(s -> Util.asDate(s.passportExpiry));
+                for (Student s : out) (date.apply(s) != null ? dated : undated).add(s);
+                Comparator<Student> cmp = Comparator.comparing(date);
                 dated.sort(rev ? cmp.reversed() : cmp);
                 out = dated;
                 out.addAll(undated);
@@ -422,7 +423,7 @@ public final class App {
         if (exp != null) monthLabel = Util.MONTHS[exp.getMonthValue() - 1] + " renewals";
         if (!query.isEmpty()) {
             boolean hit = false;
-            for (String v : new String[]{s.studentId, s.name, s.email, s.personalEmail, s.phone, s.studyStatus, s.fullAddress(), s.country, s.notes, s.passportNumber, s.programme, s.mode, s.gender, s.intakeSemester, s.intakeAdmission, s.visaExpiry, Util.dmy(s.visaExpiry), s.passportExpiry, Util.dmy(s.passportExpiry)})
+            for (String v : new String[]{s.studentId, s.name, s.email, s.personalEmail, s.phone, s.phone2, s.studyStatus, s.fullAddress(), s.country, s.notes, s.passportNumber, s.programme, s.mode, s.gender, s.intakeSemester, s.intakeAdmission, s.expectedCompletion, Util.dmy(s.expectedCompletion), s.visaExpiry, Util.dmy(s.visaExpiry), s.passportExpiry, Util.dmy(s.passportExpiry)})
                 if (Util.lower(v).contains(query)) { hit = true; break; }
             if (!hit && noteAndHistoryHits != null) hit = noteAndHistoryHits.contains(s.id);
             else if (!hit) {
@@ -567,6 +568,16 @@ public final class App {
         return out;
     }
 
+    /** What Programme title offers: blank, the saved list, then any other titles students already have. */
+    public List<String> programmeChoices() {
+        LinkedHashSet<String> out = new LinkedHashSet<>(List.of(""));
+        out.addAll(store.programmes());
+        TreeSet<String> used = new TreeSet<>(String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder()));
+        for (Student s : store.all()) used.add(s.programme);
+        out.addAll(used);
+        return new ArrayList<>(out);
+    }
+
     public String canonicalCountry(String v) {
         String t = Util.cleanCountry(v);
         for (String k : knownCountries()) if (k.equalsIgnoreCase(t)) return k;
@@ -667,7 +678,11 @@ public final class App {
                 List<String> known = new ArrayList<>();
                 for (Object o : Json.asList(Json.parse(store.get("last_known_columns", "[]")))) known.add(Json.str(o));
                 if (known.isEmpty()) known = new ArrayList<>(Arrays.asList("name", "student_id", "country", "study_status", "email", "phone", "home_address", "visa", "reminder", "passport", "passport_returned", "documents", "complete"));
-                for (String k : order) if (!known.contains(k) && !saved.contains(k)) saved.add(saved.contains("passport") ? saved.indexOf("passport") + 1 : saved.size(), k);
+                for (String k : order) if (!known.contains(k) && !saved.contains(k)) {   // a new column goes right after the column it normally follows
+                    int at = saved.size();
+                    for (int i = order.indexOf(k) - 1; i >= 0; i--) if (saved.contains(order.get(i))) { at = saved.indexOf(order.get(i)) + 1; break; }
+                    saved.add(at, k);
+                }
                 if (!saved.contains("name")) saved.add(0, "name");
                 if (!saved.contains("visa")) saved.add("visa");
                 order = saved;
@@ -716,6 +731,7 @@ public final class App {
                 case "study_status" -> tc.setCellEditor(new PopupEditor(Util.STUDY_STATUSES, false));
                 case "documents" -> tc.setCellEditor(new PopupEditor(Util.RENEWAL_STATUSES, false));
                 case "mode" -> tc.setCellEditor(new PopupEditor(Util.MODES, true));   // pick one or type your own
+                case "programme" -> tc.setCellEditor(new PopupEditor(this::programmeChoices));
                 default -> tc.setCellEditor(new PopupEditor(new String[]{"No", "Yes"}, false));   // passport_returned, complete, online_payment
             }
         }
@@ -861,6 +877,7 @@ public final class App {
             case "passport_returned" -> { label = "Passport returned"; old = before.passportReturned ? "Yes" : "No"; s.passportReturned = value.equals("Yes"); }
             case "online_payment" -> { label = "Online payment"; old = before.onlinePayment ? "Yes" : "No"; s.onlinePayment = value.equals("Yes"); }
             case "mode" -> { label = "Mode"; old = before.mode; s.mode = value.trim(); now = value.trim(); }
+            case "programme" -> { label = "Programme"; old = before.programme; s.programme = value; }
             case "complete" -> {
                 label = "Documents complete"; old = Util.missingDocuments(before).isEmpty() ? "Yes" : "No";
                 boolean yes = value.equals("Yes");
@@ -954,17 +971,8 @@ public final class App {
         if (fd.getFile() == null) return;
         Path path = Paths.get(fd.getDirectory(), fd.getFile());
         try {
-            List<List<String>> rows;
-            String lower = path.getFileName().toString().toLowerCase(Locale.ROOT);
-            if (lower.endsWith(".csv")) {
-                if (Files.size(path) > 50L * 1024 * 1024) throw new java.io.IOException("The file is too large to import safely (over 50 MB).");
-                String csvText;
-                try { csvText = Files.readString(path, java.nio.charset.StandardCharsets.UTF_8); }
-                catch (java.nio.charset.MalformedInputException mie) { csvText = Files.readString(path, java.nio.charset.Charset.forName("windows-1252")); }
-                rows = Util.parseCsv(csvText);
-            }
-            else if (lower.endsWith(".xlsx")) rows = Xlsx.readXlsx(path);
-            else rows = Xlsx.readDocx(path);
+            List<List<String>> rows = Dialogs.readTable(path);
+            if (Importer.isProgrammeList(rows)) { Dialogs.addProgrammeTitles(this, frame, rows); return; }
             int headerAt = Importer.findHeaderRow(rows);   // skips title lines / blank rows above the headings
             if (headerAt > 0) rows = new ArrayList<>(rows.subList(headerAt, rows.size()));
             if (rows.size() == 1) throw new IllegalArgumentException("This file only has the heading row and no students yet.\n\nFill in one row per student under the headings, save the file, then import it again.");
@@ -1109,12 +1117,7 @@ public final class App {
 
     /** Saves the dashboard as a PDF into a dedicated PDFs folder (auto-numbering copies on the same day), then opens it. */
     void exportDashboardPdf() {
-        Path pdfDir = Paths.get("").toAbsolutePath().resolve("PDFs");
-        try { Files.createDirectories(pdfDir); }
-        catch (Exception ex) {
-            pdfDir = Paths.get(System.getProperty("user.home"), "Documents", "Students Tracker PDFs");
-            try { Files.createDirectories(pdfDir); } catch (Exception ignored) { }
-        }
+        Path pdfDir = DataDialogs.pdfsDir();
         String base = "Students Tracker dashboard " + LocalDate.now();
         String defaultName = base + ".pdf";
         int copy = 1;
@@ -1275,6 +1278,7 @@ public final class App {
                 case "gender": return s.gender;
                 case "intake_semester": return s.intakeSemester;
                 case "intake_admission": return s.intakeAdmission;
+                case "expected_completion": return Util.dmy(s.expectedCompletion);
                 case "programme": return s.programme;
                 case "mode": return s.mode;
                 case "visa": return Util.visaSoon(s, today) ? "▲ " + Util.dmy(s.visaExpiry) : Util.dmy(s.visaExpiry);
@@ -1303,14 +1307,22 @@ public final class App {
     /** A combo box editor that opens its list as soon as you click the cell. */
     static final class PopupEditor extends DefaultCellEditor {
         private final boolean editable;
+        private java.util.function.Supplier<List<String>> choices;   // set when the list can change while the app is open
         PopupEditor(String[] values, boolean editable) {
             super(new JComboBox<>(values));
             this.editable = editable;
             ((JComboBox<?>) editorComponent).setEditable(editable);
             setClickCountToStart(1);
         }
+        PopupEditor(java.util.function.Supplier<List<String>> choices) {
+            super(new Ui.WideCombo(new String[0]));
+            this.editable = false;
+            this.choices = choices;
+            setClickCountToStart(1);
+        }
         @Override public Component getTableCellEditorComponent(JTable t, Object value, boolean sel, int r, int c) {
             @SuppressWarnings("unchecked") JComboBox<String> box = (JComboBox<String>) editorComponent;
+            if (choices != null) box.setModel(new DefaultComboBoxModel<>(choices.get().toArray(new String[0])));
             box.setSelectedItem(String.valueOf(value).replace(" ▼", ""));
             if (!editable) SwingUtilities.invokeLater(() -> { if (box.isShowing()) box.showPopup(); });   // typeable combos (Mode) let you click and write
             return box;

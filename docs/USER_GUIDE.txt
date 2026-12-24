@@ -33,6 +33,16 @@ MAIN PAGES
   - Student list : Import Excel/CSV/Word, add/edit/bulk actions, clickable document
                    checklist, email drafts, notes, history, backups, and undo.
 
+SAVED FILES (all inside the app folder)
+  - Backups\         Copies made with the "Back up" button.
+  - PDFs\            Dashboard PDFs.
+  - Students Lists\  Exported lists (Full list / Shown only) and Excel reports.
+
+PROGRAMME TITLES
+  Click "Programme titles" on the Student list, then "Import from file" and choose an
+  Excel, CSV or Word file with a PROGRAMME TITLE column. The titles then appear in a list
+  when you add or edit a student, or click a Programme title cell in the table.
+
 APPLICATION STATUS STAGES
   1. Not yet
   2. Collected (Documents collected)

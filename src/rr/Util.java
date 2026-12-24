@@ -58,6 +58,20 @@ public final class Util {
     public static String norm(String s) { return s == null ? "" : s.replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT); }
     public static String nz(String s) { return s == null ? "" : s; }
 
+    /** The folder the app sits in (next to Students Tracker.exe), however it was opened. */
+    public static java.nio.file.Path appFolder() {
+        String exe = System.getProperty("jpackage.app-path", "");   // set by the Students Tracker.exe launcher
+        java.nio.file.Path parent = exe.isBlank() ? null : java.nio.file.Paths.get(exe).toAbsolutePath().getParent();
+        return parent != null ? parent : java.nio.file.Paths.get("").toAbsolutePath();
+    }
+
+    /** Tidies spaces and drops blanks and repeats (ignoring capitals), keeping the order. */
+    public static List<String> distinctTitles(Collection<String> values) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (String v : values) { String t = nz(v).replaceAll("\\s+", " ").trim(); if (!t.isEmpty()) out.putIfAbsent(lower(t), t); }
+        return new ArrayList<>(out.values());
+    }
+
     public static LocalDate asDate(String v) {
         try { return v == null || v.isBlank() ? null : LocalDate.parse(v.trim()); } catch (DateTimeException e) { return null; }
     }

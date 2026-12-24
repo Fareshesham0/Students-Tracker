@@ -8,17 +8,17 @@ public final class Importer {
 
     public static final String[][] FIELD_CHOICES = {
         {"name", "Student name *"}, {"student_id", "Student ID"}, {"country", "Country"}, {"email", "Email"},
-        {"personal_email", "Personal email"}, {"phone", "Phone / HP number"}, {"visa_expiry", "Visa expiry date"}, {"passport_number", "Passport number"},
+        {"personal_email", "Personal email"}, {"phone", "Phone / HP number (local)"}, {"phone2", "Phone number (home country)"}, {"visa_expiry", "Visa expiry date"}, {"passport_number", "Passport number"},
         {"passport_expiry", "Passport expiry date"}, {"study_status", "Student status"}, {"gender", "Gender"},
-        {"intake_semester", "Intake semester"}, {"intake_admission", "Intake admission"}, {"programme", "Programme title"}, {"mode", "Mode"},
+        {"intake_semester", "Intake semester"}, {"intake_admission", "Intake admission"}, {"expected_completion", "Expected date to complete"}, {"programme", "Programme title"}, {"mode", "Mode"},
         {"address1", "Address 1"}, {"address2", "Address 2"}, {"city", "City"}, {"state", "State"}, {"postcode", "Postcode"},
         {"home_address", "Home address (one line)"}, {"notes", "Notes"}, {"renewal_status", "Application status"}, {"online_payment", "Online payment"},
     };
 
-    public static final String[] PROFILE_FIELDS = {"name", "student_id", "country", "email", "personal_email", "phone", "visa_expiry", "passport_number", "passport_expiry", "study_status", "gender", "intake_semester", "intake_admission", "programme", "mode", "address1", "address2", "city", "state", "postcode", "notes"};
+    public static final String[] PROFILE_FIELDS = {"name", "student_id", "country", "email", "personal_email", "phone", "phone2", "visa_expiry", "passport_number", "passport_expiry", "study_status", "gender", "intake_semester", "intake_admission", "expected_completion", "programme", "mode", "address1", "address2", "city", "state", "postcode", "notes"};
     public static final Map<String, String> PROFILE_LABELS = new LinkedHashMap<>();
     static {
-        String[][] l = {{"name", "Name"}, {"student_id", "Student ID"}, {"country", "Country"}, {"email", "Email"}, {"phone", "Phone"}, {"visa_expiry", "Visa expiry"},
+        String[][] l = {{"name", "Name"}, {"student_id", "Student ID"}, {"country", "Country"}, {"email", "Email"}, {"phone", "Phone"}, {"phone2", "Home country phone"}, {"expected_completion", "Expected date to complete"}, {"visa_expiry", "Visa expiry"},
             {"passport_number", "Passport number"}, {"passport_expiry", "Passport expiry"}, {"study_status", "Study status"}, {"home_address", "Home address"}, {"notes", "Notes"},
             {"personal_email", "Personal email"}, {"gender", "Gender"}, {"intake_semester", "Intake semester"}, {"intake_admission", "Intake admission"},
             {"programme", "Programme"}, {"mode", "Mode"}, {"address1", "Address 1"}, {"address2", "Address 2"}, {"city", "City"}, {"state", "State"}, {"postcode", "Postcode"}};
@@ -34,6 +34,7 @@ public final class Importer {
         h("gender", "gender sex");
         h("intake_semester", "intakesemester semester intake");
         h("intake_admission", "intakeadmission admission admissionintake");
+        h("expected_completion", "expecteddatetocomplete expecteddateofcompletion expectedcompletion expectedcompletiondate expectedcompletedate expecteddatecomplete expectedgraduation expectedgraduationdate expectedenddate completiondate");
         h("programme", "programmetitle programme program programtitle course");
         h("mode", "mode modeofstudy");
         h("address1", "address01 address1 addressline1 addressline01");
@@ -41,7 +42,8 @@ public final class Importer {
         h("city", "city town");
         h("state", "state province");
         h("postcode", "postcode postalcode zip zipcode");
-        h("phone", "phone telephone mobile contact extension ext hpnumber hp hpno handphone mobilenumber");
+        h("phone2", "homecountryphone homecountryphonenumber homecountrynumber homephone phone2 phonenumber2 secondphone hpnumber2 hp2 internationalphone overseasphone");
+        h("phone", "phone phonenumber phoneextension localphone localphonenumber telephone mobile contact extension ext hpnumber hp hpno handphone mobilenumber");
         h("visa_expiry", "visaexpiry visaexpiration visaend visaenddate visaexpirydate expirydate expirationdate");
         h("passport_number", "passportnumber passportno passportnum travel_document_number");
         h("notes", "notes note comments");
@@ -97,10 +99,28 @@ public final class Importer {
         return best;
     }
 
+    /** True for a file that lists programme titles, not students. */
+    public static boolean isProgrammeList(List<List<String>> rows) {
+        if (rows.isEmpty()) return false;
+        Map<String, Integer> m = detectColumns(rows.get(findHeaderRow(rows)));
+        return m.containsKey("programme") && !m.containsKey("name") && !m.containsKey("student_id") && !m.containsKey("email");
+    }
+
+    /** The different titles under the "Programme title" heading, in file order. Null when there is no such heading. */
+    public static List<String> programmeTitles(List<List<String>> rows) {
+        if (rows.isEmpty()) return null;
+        int header = findHeaderRow(rows);
+        Integer col = detectColumns(rows.get(header)).get("programme");
+        if (col == null) return null;
+        List<String> out = new ArrayList<>();
+        for (List<String> r : rows.subList(header + 1, rows.size())) if (col < r.size()) out.add(r.get(col));
+        return Util.distinctTitles(out);
+    }
+
     public static String get(Student s, String f) {
         return switch (f) {
             case "name" -> s.name; case "student_id" -> s.studentId; case "country" -> s.country; case "email" -> s.email;
-            case "phone" -> s.phone; case "visa_expiry" -> s.visaExpiry; case "passport_number" -> s.passportNumber;
+            case "phone" -> s.phone; case "phone2" -> s.phone2; case "expected_completion" -> s.expectedCompletion; case "visa_expiry" -> s.visaExpiry; case "passport_number" -> s.passportNumber;
             case "passport_expiry" -> s.passportExpiry; case "study_status" -> s.studyStatus; case "home_address" -> s.fullAddress();
             case "notes" -> s.notes; case "personal_email" -> s.personalEmail; case "gender" -> s.gender;
             case "intake_semester" -> s.intakeSemester; case "intake_admission" -> s.intakeAdmission; case "programme" -> s.programme;
@@ -112,7 +132,7 @@ public final class Importer {
     public static void set(Student s, String f, String v) {
         switch (f) {
             case "name" -> s.name = v; case "student_id" -> s.studentId = v; case "country" -> s.country = v; case "email" -> s.email = v;
-            case "phone" -> s.phone = v; case "visa_expiry" -> s.visaExpiry = v; case "passport_number" -> s.passportNumber = v;
+            case "phone" -> s.phone = v; case "phone2" -> s.phone2 = v; case "expected_completion" -> s.expectedCompletion = v; case "visa_expiry" -> s.visaExpiry = v; case "passport_number" -> s.passportNumber = v;
             case "passport_expiry" -> s.passportExpiry = v; case "study_status" -> s.studyStatus = v;
             case "home_address" -> { s.address1 = v; s.address2 = ""; s.city = ""; s.state = ""; s.postcode = ""; s.homeAddress = ""; }
             case "notes" -> s.notes = v; case "personal_email" -> s.personalEmail = v; case "gender" -> s.gender = v;
@@ -171,6 +191,8 @@ public final class Importer {
                 // Excel stores dates as serial numbers (45931 = 1 Jul 2026): show them as a date, keep other text as written
                 String shown = Util.excelDateText(raw);
                 if (field.equals("intake_admission")) s.intakeAdmission = shown; else s.intakeSemester = shown;
+            } else if (field.equals("expected_completion")) {
+                s.expectedCompletion = Util.parseDate(raw);   // real dates become yyyy-MM-dd; text such as "June 2027" is kept
             } else if (field.equals("gender")) {
                 String g = raw.toLowerCase(Locale.ROOT);
                 s.gender = g.startsWith("f") ? "Female" : g.startsWith("m") ? "Male" : "";

@@ -286,6 +286,23 @@ public final class Ui {
         return c;
     }
 
+    /** A drop-down whose open list is wide enough to read long titles, even when the box itself is narrow. */
+    public static class WideCombo extends JComboBox<String> {
+        private boolean layingOut;
+        public WideCombo(String[] values) {
+            super(values);
+            DefaultListCellRenderer r = new DefaultListCellRenderer();
+            r.putClientProperty("html.disable", Boolean.TRUE);
+            setRenderer(r);
+        }
+        @Override public void doLayout() { layingOut = true; try { super.doLayout(); } finally { layingOut = false; } }
+        @Override public Dimension getSize() {   // the popup asks for this size; the layout must keep the real one
+            Dimension d = super.getSize();
+            if (!layingOut) d.width = Math.max(d.width, Math.min(super.getPreferredSize().width, Theme.px(700)));
+            return d;
+        }
+    }
+
     public static JPanel group(String title, JComponent... items) {
         JPanel p = panel(new FlowLayout(FlowLayout.LEFT, Theme.px(6), Theme.px(2)));
         TitledBorder tb = BorderFactory.createTitledBorder(BorderFactory.createLineBorder(Theme.BORDER), " " + title + " ");
